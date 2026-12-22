@@ -20,6 +20,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check embedded UI JavaScript syntax
+        run: node --check internal/ui/static/app.js
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
