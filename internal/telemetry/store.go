@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -54,6 +55,32 @@ type Campaign struct {
 	TotalTokensSP    int64     `json:"total_tokens_sp"`
 	EstUSDBurned     float64   `json:"est_usd_burned"`
 	EventCount       int64     `json:"event_count"`
+}
+
+
+type EventRecord struct {
+	ID int64 `json:"id"`
+	TS time.Time `json:"ts"`
+	Type string `json:"type"`
+	CampaignID string `json:"campaign_id,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+	SrcIPHash string `json:"src_ip_hash,omitempty"`
+	ASN string `json:"asn,omitempty"`
+	Protocol string `json:"protocol,omitempty"`
+	Module string `json:"module,omitempty"`
+	Persona string `json:"persona,omitempty"`
+	Canary string `json:"canary,omitempty"`
+	Template string `json:"template,omitempty"`
+	Depth int `json:"depth,omitempty"`
+	ThinkTimeMs int64 `json:"think_time_ms,omitempty"`
+	BytesSent int64 `json:"bytes_sent,omitempty"`
+	StreamCompletion float64 `json:"stream_completion,omitempty"`
+	TokensO200k int64 `json:"tokens_o200k,omitempty"`
+	TokensClaude int64 `json:"tokens_claude,omitempty"`
+	TokensSP int64 `json:"tokens_sp,omitempty"`
+	Estimated bool `json:"estimated"`
+	ActorClass string `json:"actor_class,omitempty"`
+	Fields map[string]any `json:"fields,omitempty"`
 }
 
 // Report aggregates telemetry over a time window.
@@ -1122,3 +1149,94 @@ func fieldInt64(m map[string]any, key string) int64 {
 		return 0
 	}
 }
+
+
+func (s *Store) ListEvents(campaignID, eventType, search string, since time.Time, limit, offset int) ([]EventRecord, int64, error) {
+	if limit <= 0 {
+		limit = defaultListLimit
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	conditions := make([]string, 0, 4)
+	args := make([]any, 0, 6)
+	if campaignID != "" {
+		conditions = append(conditions, "campaign_id = ?")
+		args = append(args, campaignID)
+	}
+	if eventType != "" {
+		conditions = append(conditions, "type = ?")
+		args = append(args, eventType)
+	}
+	if !since.IsZero() {
+		conditions = append(conditions, "ts >= ?")
+		args = append(args, formatTS(since.UTC()))
+	}
+	if search != "" {
+		conditions = append(conditions, "(fields_json LIKE ? OR protocol LIKE ? OR actor_class LIKE ? OR type LIKE ?)")
+		like := "%" + search + "%"
+		args = append(args, like, like, like, like)
+	}
+	where := ""
+	if len(conditions) > 0 {
+		where = " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var total int64
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM events"+where, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count events: %w", err)
+	}
+
+	queryArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := s.db.Query(`
+		SELECT id, ts, type, campaign_id, session_id, src_ip_hash, asn, protocol,
+		       module, persona, canary, template, depth, think_time_ms, bytes_sent,
+		       stream_completion, tokens_o200k, tokens_claude, tokens_sp, estimated,
+		       actor_class, fields_json
+		FROM events`+where+`
+		ORDER BY ts DESC, id DESC
+		LIMIT ? OFFSET ?
+	`, queryArgs...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list events: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]EventRecord, 0, limit)
+	for rows.Next() {
+		var ev EventRecord
+		var ts, fieldsJSON string
+		var estimated int
+		if err := rows.Scan(
+			&ev.ID, &ts, &ev.Type, &ev.CampaignID, &ev.SessionID, &ev.SrcIPHash, &ev.ASN,
+			&ev.Protocol, &ev.Module, &ev.Persona, &ev.Canary, &ev.Template, &ev.Depth,
+			&ev.ThinkTimeMs, &ev.BytesSent, &ev.StreamCompletion, &ev.TokensO200k,
+			&ev.TokensClaude, &ev.TokensSP, &estimated, &ev.ActorClass, &fieldsJSON,
+		); err != nil {
+			return nil, 0, fmt.Errorf("scan event: %w", err)
+		}
+		ev.TS = parseTS(ts)
+		ev.Estimated = estimated != 0
+		if fieldsJSON != "" {
+			if err := json.Unmarshal([]byte(fieldsJSON), &ev.Fields); err != nil {
+				ev.Fields = map[string]any{"_decode_error": true}
+			}
+		}
+		if ev.Fields == nil {
+			ev.Fields = map[string]any{}
+		}
+		out = append(out, ev)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate events: %w", err)
+	}
+	return out, total, nil
+}
+
