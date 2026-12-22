@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"path"
 	"strconv"
 	"strings"
@@ -265,7 +266,7 @@ func (m *Module) Handler() http.Handler {
 
 var sensitiveQueryKeys = map[string]struct{}{
 	"access_token": {}, "api_key": {}, "apikey": {}, "auth": {}, "authorization": {},
-	"code": {}, "credential": {}, "credentials": {}, "key": {}, "password": {}, "client_secret": {}, "refresh_token": {}, "jwt": {},
+	"code": {}, "credential": {}, "credentials": {}, "key": {}, "password": {}, "client_secret": {}, "refresh_token": {}, "jwt": {}, "api-key": {}, "access-token": {}, "client-secret": {}, "refresh-token": {},
 	"passwd": {}, "secret": {}, "session": {}, "signature": {}, "token": {},
 }
 
@@ -297,10 +298,10 @@ func redactRawQuery(raw string) string {
 func requestTelemetryFields(r *http.Request, reqPath, ja4, ja4h string, extra ...map[string]any) map[string]any {
 	fields := map[string]any{
 		"method": r.Method,
-		"path": reqPath,
-		"host": r.Host,
+		"path": truncateTelemetryValue(reqPath, 4096),
+		"host": truncateTelemetryValue(r.Host, 512),
 		"user_agent": truncateTelemetryValue(r.UserAgent(), 1024),
-		"referer": truncateTelemetryValue(r.Referer(), 2048),
+		"referer": truncateTelemetryValue(redactURLQuery(r.Referer()), 2048),
 		"accept": truncateTelemetryValue(r.Header.Get("Accept"), 512),
 		"content_type": truncateTelemetryValue(r.Header.Get("Content-Type"), 256),
 		"ja4": ja4,
@@ -309,9 +310,9 @@ func requestTelemetryFields(r *http.Request, reqPath, ja4, ja4h string, extra ..
 	if r.URL.RawQuery != "" {
 		redacted := redactRawQuery(r.URL.RawQuery)
 		fields["query"] = redacted
-		fields["url"] = reqPath + "?" + redacted
+		fields["url"] = truncateTelemetryValue(reqPath+"?"+redacted, 8192)
 	} else {
-		fields["url"] = reqPath
+		fields["url"] = truncateTelemetryValue(reqPath, 8192)
 	}
 	if r.ContentLength >= 0 {
 		fields["request_content_length"] = r.ContentLength
@@ -334,6 +335,17 @@ func truncateTelemetryValue(value string, max int) string {
 	return value
 }
 
+func redactURLQuery(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.RawQuery == "" {
+		return raw
+	}
+	parsed.RawQuery = redactRawQuery(parsed.RawQuery)
+	return parsed.String()
+}
+
+var graphQLSecretLiteral = regexp.MustCompile("(?i)\\\\b(password|passwd|secret|token|api[_-]?key|client[_-]?secret)\\\\s*:\\\\s*(\"[^\"]*\"|'[^']*'|[^\\\\s,})]+)")
+
 func graphQLTelemetryFields(body []byte) map[string]any {
 	var payload struct {
 		OperationName string `json:"operationName"`
@@ -347,7 +359,8 @@ func graphQLTelemetryFields(body []byte) map[string]any {
 		fields["graphql_operation_name"] = truncateTelemetryValue(payload.OperationName, 256)
 	}
 	if payload.Query != "" {
-		fields["graphql_query"] = truncateTelemetryValue(payload.Query, 8192)
+		safeQuery := graphQLSecretLiteral.ReplaceAllString(payload.Query, "$1:\"[REDACTED]\"")
+		fields["graphql_query"] = truncateTelemetryValue(safeQuery, 8192)
 	}
 	return fields
 }
