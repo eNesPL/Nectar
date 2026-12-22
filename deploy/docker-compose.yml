@@ -25,7 +25,7 @@ services:
       args:
         GO_VERSION: "1.27"
         VERSION: "${NECTAR_VERSION:-dev}"
-    image: "nectar-core:${NECTAR_VERSION:-latest}"
+    image: "ghcr.io/enespl/nectar:${NECTAR_VERSION:-latest}"
     container_name: nectar-core
     restart: unless-stopped
     user: "65532:65532"
@@ -160,7 +160,7 @@ services:
       args:
         GO_VERSION: "1.27"
         VERSION: "${NECTAR_VERSION:-dev}"
-    image: "nectar-egress:${NECTAR_VERSION:-latest}"
+    image: "ghcr.io/enespl/nectar-egress:${NECTAR_VERSION:-latest}"
     container_name: nectar-egress
     restart: unless-stopped
     user: "65532:65532"

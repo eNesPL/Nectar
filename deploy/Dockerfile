@@ -43,24 +43,23 @@ FROM gcr.io/distroless/static-debian12:nonroot AS egress
 
 LABEL org.opencontainers.image.title="nectar-egress" \
       org.opencontainers.image.description="Nectar — Isolated Egress Sidecar (Alerts & Threat Intel)" \
-      org.opencontainers.image.source="https://github.com/nectar-honeypot/nectar" \
+      org.opencontainers.image.source="https://github.com/eNesPL/Nectar" \
       org.opencontainers.image.licenses="MIT"
 
 COPY --from=builder-egress /out/nectar-egress /nectar-egress
-COPY --from=builder-egress --chown=65532:65532 /src/deploy/config.container.yaml /etc/nectar/config.yaml
 
 USER 65532:65532
 VOLUME ["/data"]
 
 ENTRYPOINT ["/nectar-egress"]
-CMD ["--config", "/etc/nectar/config.yaml"]
+CMD ["--spool", "/data/egress_queue"]
 
 # Default final minimal image: nectar-core (no shell, no curl, no package manager, non-root UID 65532).
 FROM gcr.io/distroless/static-debian12:nonroot AS core
 
 LABEL org.opencontainers.image.title="nectar-core" \
       org.opencontainers.image.description="Nectar — Anti-AI Multi-Protocol Honeypot (T-Pot Lite)" \
-      org.opencontainers.image.source="https://github.com/nectar-honeypot/nectar" \
+      org.opencontainers.image.source="https://github.com/eNesPL/Nectar" \
       org.opencontainers.image.licenses="MIT"
 
 COPY --from=builder /out/nectar /nectar
