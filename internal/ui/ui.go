@@ -221,6 +221,7 @@ func (m *Module) buildHandler() http.Handler {
 
 	// Protected JSON & replay API endpoints.
 	mux.HandleFunc("GET /api/campaigns", m.requireAuth(m.handleCampaigns))
+	mux.HandleFunc("GET /api/events", m.requireAuth(m.handleEvents))
 	mux.HandleFunc("GET /api/sessions", m.requireAuth(m.handleSessions))
 	mux.HandleFunc("GET /api/sessions/{id}", m.requireAuth(m.handleSessionDetail))
 	mux.HandleFunc("GET /api/sessions/{id}/replay", m.requireAuth(m.handleSessionReplay))
@@ -313,6 +314,77 @@ func (m *Module) handleHealthz(w http.ResponseWriter, r *http.Request) {
 		"status":        "ok",
 		"db_size_bytes": dbSize,
 	})
+}
+
+
+func (m *Module) handleEvents(w http.ResponseWriter, r *http.Request) {
+	s := m.store()
+	if s == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "telemetry store unavailable")
+		return
+	}
+
+	q := r.URL.Query()
+	limit := parseLimit(q.Get("limit"), defaultLimit, maxListLimit)
+	offset := 0
+	if raw := strings.TrimSpace(q.Get("offset")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeJSONError(w, http.StatusBadRequest, "invalid offset")
+			return
+		}
+		offset = n
+	}
+	var since time.Time
+	if raw := strings.TrimSpace(q.Get("last")); raw != "" {
+		dur, err := parseDuration(raw)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid last duration: %v", err))
+			return
+		}
+		since = time.Now().UTC().Add(-dur)
+	}
+	events, total, err := s.ListEvents(
+		strings.TrimSpace(q.Get("campaign_id")),
+		strings.TrimSpace(q.Get("type")),
+		strings.TrimSpace(q.Get("q")),
+		since, limit, offset,
+	)
+	if err != nil {
+		m.log.Error("ui list events failed", "err", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to load event history")
+		return
+	}
+	if m.maskPasswords() {
+		for i := range events {
+			events[i].Fields = maskEventFields(events[i].Fields)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"events": events,
+		"total": total,
+		"limit": limit,
+		"offset": offset,
+	})
+}
+
+func maskEventFields(fields map[string]any) map[string]any {
+	out := make(map[string]any, len(fields))
+	for key, value := range fields {
+		lower := strings.ToLower(key)
+		if strings.Contains(lower, "password") || strings.Contains(lower, "passwd") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") || lower == "authorization" {
+			if text, ok := value.(string); ok && text != "" {
+				out[key] = fmt.Sprintf("[masked:len=%d]", len(text))
+				continue
+			}
+		}
+		if nested, ok := value.(map[string]any); ok {
+			out[key] = maskEventFields(nested)
+			continue
+		}
+		out[key] = value
+	}
+	return out
 }
 
 func (m *Module) handleCampaigns(w http.ResponseWriter, r *http.Request) {
