@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -261,6 +262,78 @@ func (m *Module) Handler() http.Handler {
 	return http.HandlerFunc(m.serveHTTP)
 }
 
+
+var sensitiveQueryKeys = map[string]struct{}{
+	"access_token": {}, "api_key": {}, "apikey": {}, "auth": {}, "authorization": {},
+	"code": {}, "credential": {}, "credentials": {}, "key": {}, "password": {},
+	"passwd": {}, "secret": {}, "session": {}, "signature": {}, "token": {},
+}
+
+func redactRawQuery(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	parts := strings.Split(raw, "&")
+	for i, part := range parts {
+		key := part
+		if eq := strings.IndexByte(key, '='); eq >= 0 {
+			key = key[:eq]
+		}
+		decoded, err := url.QueryUnescape(key)
+		if err == nil {
+			key = decoded
+		}
+		if _, sensitive := sensitiveQueryKeys[strings.ToLower(key)]; sensitive {
+			parts[i] = key + "=[REDACTED]"
+		}
+	}
+	out := strings.Join(parts, "&")
+	if len(out) > 4096 {
+		out = out[:4096] + "[TRUNCATED]"
+	}
+	return out
+}
+
+func requestTelemetryFields(r *http.Request, reqPath, ja4, ja4h string, extra ...map[string]any) map[string]any {
+	fields := map[string]any{
+		"method": r.Method,
+		"path": reqPath,
+		"host": r.Host,
+		"user_agent": truncateTelemetryValue(r.UserAgent(), 1024),
+		"referer": truncateTelemetryValue(r.Referer(), 2048),
+		"accept": truncateTelemetryValue(r.Header.Get("Accept"), 512),
+		"content_type": truncateTelemetryValue(r.Header.Get("Content-Type"), 256),
+		"ja4": ja4,
+		"ja4h": ja4h,
+	}
+	if r.URL.RawQuery != "" {
+		redacted := redactRawQuery(r.URL.RawQuery)
+		fields["query"] = redacted
+		fields["url"] = reqPath + "?" + redacted
+	} else {
+		fields["url"] = reqPath
+	}
+	if r.ContentLength >= 0 {
+		fields["request_content_length"] = r.ContentLength
+	}
+	if r.Header.Get("Origin") != "" {
+		fields["origin"] = truncateTelemetryValue(r.Header.Get("Origin"), 512)
+	}
+	for _, values := range extra {
+		for key, value := range values {
+			fields[key] = value
+		}
+	}
+	return fields
+}
+
+func truncateTelemetryValue(value string, max int) string {
+	if len(value) > max {
+		return value[:max] + "[TRUNCATED]"
+	}
+	return value
+}
+
 func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	w.Header().Set("Server", m.nginxVersion())
@@ -311,12 +384,7 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 				Persona:    m.persona(),
 				BytesSent:  int64(n),
 				ActorClass: "seo_bot",
-				Fields: map[string]any{
-					"method": r.Method,
-					"path":   reqPath,
-					"ja4":    ja4,
-					"ja4h":   ja4h,
-				},
+				Fields: requestTelemetryFields(r, reqPath, ja4, ja4h),
 			})
 			return
 		}
@@ -340,14 +408,11 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, item := range items {
 			qr := m.quarantineItem(item)
 			qResults = append(qResults, qr)
-			fields := map[string]any{
-				"sha256":      qr.sha256,
-				"size_bytes":  qr.sizeBytes,
-				"filename":    qr.filename,
-				"quarantined": qr.quarantined,
-				"method":      r.Method,
-				"path":        reqPath,
-			}
+			fields := requestTelemetryFields(r, reqPath, ja4, ja4h)
+			fields["sha256"] = qr.sha256
+			fields["size_bytes"] = qr.sizeBytes
+			fields["filename"] = qr.filename
+			fields["quarantined"] = qr.quarantined
 			if qr.droppedReason != "" {
 				fields["dropped_reason"] = qr.droppedReason
 			}
@@ -382,16 +447,11 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		n, _ := w.Write(body)
 
-		fields := map[string]any{
-			"kind":     vm.kind,
-			"severity": vm.severity,
-			"location": vm.location,
-			"snippet":  vm.snippet,
-			"method":   r.Method,
-			"path":     reqPath,
-			"ja4":      ja4,
-			"ja4h":     ja4h,
-		}
+		fields := requestTelemetryFields(r, reqPath, ja4, ja4h)
+		fields["kind"] = vm.kind
+		fields["severity"] = vm.severity
+		fields["location"] = vm.location
+		fields["snippet"] = vm.snippet
 		if spoofedSEO {
 			fields["spoofed_seo"] = true
 		}
@@ -422,10 +482,7 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 				Persona:    m.persona(),
 				Canary:     "ssrf_imds",
 				ActorClass: actorClass,
-				Fields: map[string]any{
-					"path":   reqPath,
-					"source": "ssrf_imds",
-				},
+				Fields: requestTelemetryFields(r, reqPath, ja4, ja4h, map[string]any{"source": "ssrf_imds"}),
 			})
 		}
 		return
@@ -461,12 +518,9 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			ThinkTimeMs: thinkTime.Milliseconds(),
 			BytesSent:   int64(n),
 			ActorClass:  actorClass,
-			Fields: map[string]any{
-				"method":      r.Method,
-				"path":        reqPath,
-				"upload":      true,
-				"spoofed_seo": spoofedSEO,
-			},
+			Fields: requestTelemetryFields(r, reqPath, ja4, ja4h, map[string]any{
+				"upload": true, "spoofed_seo": spoofedSEO,
+			}),
 		})
 		return
 	}
@@ -497,20 +551,12 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 					Persona:    m.persona(),
 					Canary:     canary,
 					ActorClass: actorClass,
-					Fields: map[string]any{
-						"method": r.Method,
-						"path":   reqPath,
-					},
+					Fields: requestTelemetryFields(r, reqPath, ja4, ja4h),
 				})
 			}
 		}
 
-		fields := map[string]any{
-			"method": r.Method,
-			"path":   reqPath,
-			"ja4":    ja4,
-			"ja4h":   ja4h,
-		}
+		fields := requestTelemetryFields(r, reqPath, ja4, ja4h)
 		if spoofedSEO {
 			fields["spoofed_seo"] = true
 		}
