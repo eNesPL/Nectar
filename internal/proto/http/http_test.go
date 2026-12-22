@@ -654,3 +654,60 @@ func TestTLSStartAndJA4Capture(t *testing.T) {
 		t.Fatal("Start did not shut down promptly after ctx cancellation")
 	}
 }
+
+
+func TestHTTPRequestTelemetryCapturesScrapeContextAndRedactsSecrets(t *testing.T) {
+	mod, sink, _, _ := newTestFixture(t, config.ModuleConfig{Enabled: true})
+	rec := doReq(mod.Handler(), http.MethodGet,
+		"/internal-docs/catalog?page=2&sort=recent&token=super-secret",
+		"198.51.100.44", "GPTBot/1.0",
+		nil, map[string]string{"Referer": "https://example.invalid/start", "Accept": "text/html"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("request status=%d", rec.Code)
+	}
+
+	var requestEvent *telemetry.Event
+	for _, ev := range sink.snapshot() {
+		if ev.Type == "request" {
+			copy := ev
+			requestEvent = &copy
+		}
+	}
+	if requestEvent == nil {
+		t.Fatal("expected request telemetry event")
+	}
+	if got := requestEvent.Fields["query"]; got != "page=2&sort=recent&token=[REDACTED]" {
+		t.Fatalf("unexpected redacted query: %#v", got)
+	}
+	if got := requestEvent.Fields["user_agent"]; got != "GPTBot/1.0" {
+		t.Fatalf("unexpected user-agent: %#v", got)
+	}
+	if got := requestEvent.Fields["referer"]; got != "https://example.invalid/start" {
+		t.Fatalf("unexpected referer: %#v", got)
+	}
+	if strings.Contains(requestEvent.Fields["url"].(string), "super-secret") {
+		t.Fatal("sensitive query value leaked into stored URL")
+	}
+}
+
+func TestGraphQLRequestTelemetryCapturesOperationAndQuery(t *testing.T) {
+	mod, sink, _, _ := newTestFixture(t, config.ModuleConfig{Enabled: true})
+	body := strings.NewReader(`{"operationName":"ListUsers","query":"query ListUsers { users { id name } }","variables":{"token":"must-not-be-recorded"}}`)
+	rec := doReq(mod.Handler(), http.MethodPost, "/graphql", "198.51.100.45", "python-requests/2.31", body,
+		map[string]string{"Content-Type": "application/json"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("graphql status=%d", rec.Code)
+	}
+	for _, ev := range sink.snapshot() {
+		if ev.Type == "request" && ev.Fields["graphql_operation_name"] == "ListUsers" {
+			if ev.Fields["graphql_query"] != "query ListUsers { users { id name } }" {
+				t.Fatalf("unexpected GraphQL query: %#v", ev.Fields["graphql_query"])
+			}
+			if _, leaked := ev.Fields["variables"]; leaked {
+				t.Fatal("GraphQL variables must not be stored")
+			}
+			return
+		}
+	}
+	t.Fatal("expected GraphQL request event with operation details")
+}
