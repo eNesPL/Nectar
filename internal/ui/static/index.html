@@ -38,6 +38,7 @@
         <button type="button" class="tab active" data-tab="overview" role="tab" aria-selected="true">Przegląd</button>
         <button type="button" class="tab" data-tab="campaigns" role="tab" aria-selected="false">Kampanie</button>
         <button type="button" class="tab" data-tab="sessions" role="tab" aria-selected="false">Sesje &amp; Replay</button>
+        <button type="button" class="tab" data-tab="history" role="tab" aria-selected="false">Historia ruchu</button>
       </nav>
 
       <div class="topbar-actions">
@@ -134,6 +135,71 @@
                 </tr>
               </thead>
               <tbody id="campaigns-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- TAB: HTTP / SCRAPER HISTORY -->
+      <section id="view-history" class="tab-view" aria-label="Historia ruchu">
+        <div class="section-head">
+          <h2>Historia żądań i przebieg scrapowania</h2>
+          <span id="event-count" class="badge badge-subtle">0 zdarzeń</span>
+        </div>
+        <div class="card event-filter-card">
+          <div class="event-filters">
+            <label class="event-filter">
+              <span>Campaign ID</span>
+              <input id="event-campaign-filter" class="input input-sm" type="search" placeholder="Wklej ID kampanii...">
+            </label>
+            <label class="event-filter">
+              <span>Szukaj w żądaniach</span>
+              <input id="event-search" class="input input-sm" type="search" placeholder="ścieżka, query, User-Agent, Referer...">
+            </label>
+            <label class="event-filter">
+              <span>Typ zdarzenia</span>
+              <select id="event-type" class="select">
+                <option value="">Wszystkie typy</option>
+                <option value="request">HTTP request</option>
+                <option value="vuln_probe">Vulnerability probe</option>
+                <option value="canary">Canary hit</option>
+                <option value="upload">Upload</option>
+                <option value="prompt">Prompt</option>
+                <option value="auth">Authentication</option>
+                <option value="command">Command</option>
+                <option value="cred_issued">Honey-cred issued</option>
+                <option value="cred_redeemed">Honey-cred redeemed</option>
+              </select>
+            </label>
+            <button id="event-search-btn" type="button" class="btn btn-primary btn-sm">Filtruj</button>
+            <button id="event-clear-btn" type="button" class="btn btn-ghost btn-sm">Wyczyść</button>
+          </div>
+          <p class="muted event-retention-note">Historia obejmuje zdarzenia zapisane w lokalnej bazie SQLite. Domyślna retencja: 30 dni. Parametry wyglądające na sekrety są maskowane.</p>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Chronologiczna oś aktywności</h3>
+            <div class="event-pagination">
+              <button id="event-prev" type="button" class="btn btn-sm btn-ghost">← Nowsze</button>
+              <button id="event-next" type="button" class="btn btn-sm btn-ghost">Starsze →</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table event-table">
+              <thead>
+                <tr>
+                  <th>Czas</th>
+                  <th>Typ / protokół</th>
+                  <th>Żądanie / zdarzenie</th>
+                  <th>Klient</th>
+                  <th>Kampania</th>
+                  <th class="num">Bajty / tokeny</th>
+                </tr>
+              </thead>
+              <tbody id="events-body">
+                <tr><td colspan="6" class="muted">Otwórz tę zakładkę, aby załadować historię.</td></tr>
+              </tbody>
             </table>
           </div>
         </div>
