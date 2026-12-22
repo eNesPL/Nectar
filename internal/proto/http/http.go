@@ -691,12 +691,7 @@ func (m *Module) serveLabyrinth(
 		m.deps.Tarpit.Report(protoName, reason == "completed", ratio)
 	}
 
-	fields := map[string]any{
-		"method": r.Method,
-		"path":   reqPath,
-		"ja4":    ja4,
-		"ja4h":   ja4h,
-	}
+	fields := requestTelemetryFields(r, reqPath, ja4, ja4h)
 	if spoofedSEO {
 		fields["spoofed_seo"] = true
 	}
