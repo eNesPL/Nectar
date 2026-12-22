@@ -692,7 +692,7 @@ func TestHTTPRequestTelemetryCapturesScrapeContextAndRedactsSecrets(t *testing.T
 
 func TestGraphQLRequestTelemetryCapturesOperationAndQuery(t *testing.T) {
 	mod, sink, _, _ := newTestFixture(t, config.ModuleConfig{Enabled: true})
-	body := strings.NewReader(`{"operationName":"ListUsers","query":"query ListUsers { users { id name } }","variables":{"token":"must-not-be-recorded"}}`)
+	body := strings.NewReader(`{"operationName":"ListUsers","query":"query ListUsers { user(password: \"inline-password\", token: \"inline-token\") { id name } }","variables":{"token":"must-not-be-recorded"}}`)
 	rec := doReq(mod.Handler(), http.MethodPost, "/graphql", "198.51.100.45", "python-requests/2.31", body,
 		map[string]string{"Content-Type": "application/json"})
 	if rec.Code != http.StatusOK {
@@ -700,7 +700,7 @@ func TestGraphQLRequestTelemetryCapturesOperationAndQuery(t *testing.T) {
 	}
 	for _, ev := range sink.snapshot() {
 		if ev.Type == "request" && ev.Fields["graphql_operation_name"] == "ListUsers" {
-			if ev.Fields["graphql_query"] != "query ListUsers { users { id name } }" {
+			if ev.Fields["graphql_query"] != "query ListUsers { user(password: \"[REDACTED]\", token: \"[REDACTED]\") { id name } }" {
 				t.Fatalf("unexpected GraphQL query: %#v", ev.Fields["graphql_query"])
 			}
 			if _, leaked := ev.Fields["variables"]; leaked {
