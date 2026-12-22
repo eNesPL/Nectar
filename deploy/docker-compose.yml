@@ -1,0 +1,184 @@
+# Nectar — Docker Compose deployment profiles:
+#   nano:      docker compose -f deploy/docker-compose.yml --profile nano up -d
+#   tpot-lite: docker compose -f deploy/docker-compose.yml --profile tpot-lite up -d
+#
+# Before first start, create secret files in deploy/secrets/:
+#   mkdir -p deploy/secrets
+#   openssl rand -hex 32 > deploy/secrets/nectar_secret
+#   openssl rand -hex 24 > deploy/secrets/nectar_ui
+#   openssl rand -base64 24 > deploy/secrets/grafana_admin_password
+#   chmod 0400 deploy/secrets/*
+#   sudo chown 65532:65532 deploy/secrets/nectar_secret deploy/secrets/nectar_ui
+#   sudo chown 472:472 deploy/secrets/grafana_admin_password
+#
+# Move the host's administrative SSH off port 22 before binding "22:2222".
+
+name: nectar
+
+services:
+  nectar-core:
+    profiles: ["nano", "tpot-lite"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        GO_VERSION: "1.27"
+        VERSION: "${NECTAR_VERSION:-dev}"
+    image: "nectar-core:${NECTAR_VERSION:-latest}"
+    container_name: nectar-core
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    pids_limit: 256
+    mem_limit: 384m
+    environment:
+      # ~85% of mem_limit (384 MiB) to give the Go runtime headroom before OOM kill.
+      - GOMEMLIMIT=326MiB
+    # Host-to-container port mapping avoids granting CAP_NET_BIND_SERVICE.
+    ports:
+      - "22:2222"         # SSH (Endlessh / interactive VFS shell)
+      - "80:8080"         # HTTP labyrinth & canary traps
+      - "443:8443"        # HTTPS labyrinth (JA4 TLS fingerprinting)
+      - "8081:8081"       # MCP server (ghost tools & context bombs)
+      - "11434:11434"     # Ollama API tarpit
+      - "8000:8000"       # OpenAI / vLLM API tarpit
+      - "6379:6379"       # Redis RESP2/RESP3 emulator
+      # Management UI, /metrics, and /healthz bound strictly to host loopback.
+      # Access remotely via SSH tunnel: ssh -L 9090:127.0.0.1:9090 user@vps
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./config.container.yaml:/etc/nectar/config.yaml:ro
+      - nectar_data:/data
+      # Quarantine volume for captured uploads (never executed).
+      # For maximum isolation on Linux hosts, mount a dedicated partition or
+      # loopback filesystem with options: noexec,nosuid,nodev (see bottom of file).
+      - nectar_quarantine:/data/quarantine
+    secrets:
+      - nectar_secret
+      - nectar_ui
+    networks:
+      - nectar_internal
+    # Healthcheck intentionally omitted: gcr.io/distroless/static-debian12:nonroot
+    # ships without /bin/sh, curl, or wget. Monitor http://127.0.0.1:9090/healthz
+    # from the host (systemd timer / cron / blackbox exporter / VictoriaMetrics).
+
+  victoriametrics:
+    profiles: ["tpot-lite"]
+    image: victoriametrics/victoria-metrics:latest  # Pin exact tag/digest in production.
+    container_name: nectar-victoriametrics
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    pids_limit: 128
+    mem_limit: 96m
+    command:
+      - "-storageDataPath=/victoria-metrics-data"
+      - "-retentionPeriod=30d"
+      - "-promscrape.config=/etc/prometheus/prometheus.yml"
+      - "-httpListenAddr=:8428"
+    volumes:
+      - vm_data:/victoria-metrics-data
+      - ./victoriametrics/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - nectar_internal
+    depends_on:
+      - nectar-core
+
+  victorialogs:
+    profiles: ["tpot-lite"]
+    image: victoriametrics/victoria-logs:latest  # Pin exact tag/digest in production.
+    container_name: nectar-victorialogs
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    pids_limit: 128
+    mem_limit: 128m
+    command:
+      - "-storageDataPath=/victoria-logs-data"
+      - "-retentionPeriod=30d"
+      - "-httpListenAddr=:9428"
+    volumes:
+      - vl_data:/victoria-logs-data
+    networks:
+      - nectar_internal
+    depends_on:
+      - nectar-core
+
+  grafana:
+    profiles: ["tpot-lite"]
+    image: grafana/grafana-oss:latest  # Pin exact tag/digest in production.
+    container_name: nectar-grafana
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    pids_limit: 256
+    mem_limit: 192m
+    # Bound strictly to host loopback; access remotely via SSH tunnel:
+    #   ssh -L 3000:127.0.0.1:3000 user@vps
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_SECURITY_ADMIN_USER=${GF_ADMIN_USER:-admin}
+      # Reads admin password from Docker secret; alternatively set GF_SECURITY_ADMIN_PASSWORD via .env.
+      - GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana_admin_password
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_USERS_DEFAULT_THEME=dark
+    secrets:
+      - grafana_admin_password
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - nectar_internal
+    depends_on:
+      - victoriametrics
+      - victorialogs
+
+secrets:
+  nectar_secret:
+    file: ./secrets/nectar_secret
+  nectar_ui:
+    file: ./secrets/nectar_ui
+  grafana_admin_password:
+    file: ./secrets/grafana_admin_password
+
+volumes:
+  nectar_data:
+  # Quarantine volume — on Linux production hosts prefer a dedicated mount
+  # with noexec,nosuid,nodev, e.g.:
+  #   driver: local
+  #   driver_opts:
+  #     type: none
+  #     o: bind,noexec,nosuid,nodev
+  #     device: /srv/nectar/quarantine
+  nectar_quarantine:
+  vm_data:
+  vl_data:
+  grafana_data:
+
+networks:
+  # Internal-only bridge: blocks all outbound egress from nectar-core so it cannot
+  # be abused as a proxy or pivot. Note: on some Linux Docker Engine versions,
+  # publishing host ports on a service attached solely to an `internal: true`
+  # network is blocked by iptables. If inbound DNAT fails in your environment,
+  # verify with `ss -tlnp` / external test and enforce egress blocking at the
+  # host firewall (nftables DOCKER-USER chain) — see docs/ops.md.
+  nectar_internal:
+    driver: bridge
+    internal: true

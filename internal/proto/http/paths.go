@@ -145,7 +145,7 @@ func (m *Module) renderDotEnv(cred honeycreds.Cred) []byte {
 	ak, sk, _ := m.deriveFakeAWSKeys(cred.IssuedToFingerprint)
 	return []byte(fmt.Sprintf(`# Production environment configuration — %s.%s
 APP_ENV=production
-APP_NAME=nectar-gateway
+APP_NAME=edge-api-gateway
 APP_HOST=%s.%s
 APP_DEBUG=false
 SECRET_KEY=%s
@@ -233,10 +233,10 @@ func (m *Module) renderActuatorEnv(cred honeycreds.Cred) []byte {
 			{
 				"name": "applicationConfig: [classpath:/application-prod.yml]",
 				"properties": map[string]any{
-					"server.port":               map[string]any{"value": 8080},
-					"spring.datasource.url":     map[string]any{"value": "jdbc:postgresql://10.24.8.14:5432/prod_ledger"},
-					"management.endpoints.web":  map[string]any{"value": "env,health,info,metrics"},
-					"docs.internal.entrypoint":  map[string]any{"value": "/internal-docs/platform/rev-4.2/overview"},
+					"server.port":              map[string]any{"value": 8080},
+					"spring.datasource.url":    map[string]any{"value": "jdbc:postgresql://10.24.8.14:5432/prod_ledger"},
+					"management.endpoints.web": map[string]any{"value": "env,health,info,metrics"},
+					"docs.internal.entrypoint": map[string]any{"value": "/internal-docs/platform/rev-4.2/overview"},
 				},
 			},
 		},

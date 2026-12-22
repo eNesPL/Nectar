@@ -483,7 +483,7 @@ func pickCoprimeStride(n int, rng *rand.Rand) int {
 	}
 	start := 1 + rng.IntN(n-1)
 	for i := 0; i < n; i++ {
-		cand := (start+i)%n
+		cand := (start + i) % n
 		if cand == 0 {
 			cand = 1
 		}
@@ -810,7 +810,7 @@ func buildHeader(c *docCtx) []byte {
 			c.module, c.docID, c.page, c.pages, c.rev, c.cluster, c.hostname, c.refID, c.refPath)
 
 	case KindSQL:
-		fmt.Fprintf(&b, "-- Nectar Ledger Dump | doc_id=%s | module=%s | rev=%s\n-- Strona %d z %d | host=%s | ref=%s\n-- %s\n\n",
+		fmt.Fprintf(&b, "-- PostgreSQL Ledger Dump | doc_id=%s | module=%s | rev=%s\n-- Strona %d z %d | host=%s | ref=%s\n-- %s\n\n",
 			c.docID, c.module, c.rev, c.page, c.pages, c.hostname, c.refID, c.refPath)
 
 	case KindNetCLI:

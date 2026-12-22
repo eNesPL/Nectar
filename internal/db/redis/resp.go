@@ -265,8 +265,8 @@ func newRESPWriter(w io.Writer) *respWriter {
 	return &respWriter{bw: bufio.NewWriterSize(w, 8192)}
 }
 
-func (w *respWriter) resetCount() { w.bytes = 0 }
-func (w *respWriter) count() int64  { return w.bytes }
+func (w *respWriter) resetCount()  { w.bytes = 0 }
+func (w *respWriter) count() int64 { return w.bytes }
 
 func (w *respWriter) writeRaw(b []byte) {
 	if w.err != nil {

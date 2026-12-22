@@ -624,13 +624,13 @@ type peekConn struct {
 	net.Conn
 	peekTimeout time.Duration
 
-	mu          sync.Mutex
-	peeked      bool
-	replay      []byte
-	replayOff   int
-	peekErr     error
-	readDeadln  time.Time
-	ja4         atomic.Value // stores string
+	mu         sync.Mutex
+	peeked     bool
+	replay     []byte
+	replayOff  int
+	peekErr    error
+	readDeadln time.Time
+	ja4        atomic.Value // stores string
 }
 
 func (c *peekConn) JA4() string {

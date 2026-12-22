@@ -7,14 +7,14 @@ import (
 )
 
 const (
-	defaultMaxEntries     = 10000
-	defaultEntryTTL       = 10 * time.Minute
-	massScanWindow        = 5 * time.Second
-	massScanMinInWindow   = 10
-	massScanAvgInterval   = 150 * time.Millisecond
-	massScanMinIntervals  = 4 // >= 5 requests
-	maxStoredTimestamps   = 64
-	maxStoredIntervals    = 32
+	defaultMaxEntries    = 10000
+	defaultEntryTTL      = 10 * time.Minute
+	massScanWindow       = 5 * time.Second
+	massScanMinInWindow  = 10
+	massScanAvgInterval  = 150 * time.Millisecond
+	massScanMinIntervals = 4 // >= 5 requests
+	maxStoredTimestamps  = 64
+	maxStoredIntervals   = 32
 )
 
 var aiCrawlerTokens = []string{

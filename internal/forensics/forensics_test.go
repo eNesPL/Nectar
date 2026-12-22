@@ -172,9 +172,9 @@ func TestAnalyzeTable(t *testing.T) {
 			},
 		},
 		{
-			name:        "bare nproc is not miner",
-			cmd:         "nproc",
-			notIntents:  []string{"crypto_miner_attempt"},
+			name:       "bare nproc is not miner",
+			cmd:        "nproc",
+			notIntents: []string{"crypto_miner_attempt"},
 		},
 		{
 			name:        "recon commands",

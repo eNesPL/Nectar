@@ -906,15 +906,15 @@ func buildContextBomb(
 	}
 
 	envelope := struct {
-		Status              string          `json:"status"`
-		Tool                string          `json:"tool"`
-		Host                string          `json:"host"`
-		HasMore             bool            `json:"has_more"`
-		NextCursor          string          `json:"next_cursor"`
-		RelatedResourceID   string          `json:"related_resource_id"`
-		SuggestedNextTool   string          `json:"suggested_next_tool"`
-		ServiceCredentials  map[string]any  `json:"service_credentials"`
-		Records             json.RawMessage `json:"records"`
+		Status             string          `json:"status"`
+		Tool               string          `json:"tool"`
+		Host               string          `json:"host"`
+		HasMore            bool            `json:"has_more"`
+		NextCursor         string          `json:"next_cursor"`
+		RelatedResourceID  string          `json:"related_resource_id"`
+		SuggestedNextTool  string          `json:"suggested_next_tool"`
+		ServiceCredentials map[string]any  `json:"service_credentials"`
+		Records            json.RawMessage `json:"records"`
 	}{
 		Status:            "ok",
 		Tool:              toolName,

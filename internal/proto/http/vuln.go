@@ -264,7 +264,7 @@ func fakeEtcShadow(cred honeycreds.Cred) string {
 	if user == "" {
 		user = "svc_deploy"
 	}
-	return fmt.Sprintf(`root:$6$nectar$9fK8mQzP4xL2vN7rT1wB5cD8eF0gH3jK6mN9pQ2sT5vX8yZ1aB4cD7eF0gH3jK6mN9p:19852:0:99999:7:::
+	return fmt.Sprintf(`root:$6$v8mQ2xKp$9fK8mQzP4xL2vN7rT1wB5cD8eF0gH3jK6mN9pQ2sT5vX8yZ1aB4cD7eF0gH3jK6mN9p:19852:0:99999:7:::
 daemon:*:19852:0:99999:7:::
 www-data:*:19852:0:99999:7:::
 %s:$6$svcdep$7aB4cD1eF8gH5jK2mN9pQ6sT3vX0yZ7aB4cD1eF8gH5jK2mN9pQ6sT3vX0yZ7aB4c:19910:0:99999:7:::

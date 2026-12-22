@@ -1,0 +1,75 @@
+# Wersjonowany cennik modeli LLM dla estymacji kosztów spalonych tokenów w Nectar.
+# UWAGA (DESIGN.md §3.3, §11):
+#   - Wszystkie kwoty USD i liczby tokenów (zwłaszcza `claude` i `sentencepiece`)
+#     mają charakter szacunkowy (`estimated: true`) i służą wyłącznie do analizy trendów
+#     oraz szacowania asymetrii kosztów.
+#   - Ceny należy aktualizować ręcznie w oparciu o oficjalne cenniki dostawców.
+#   - Wewnętrzne wartości bazowe w `internal/telemetry` (np. $2.50 / 1M o200k) mogą
+#     różnić się od stawek referencyjnych poniżej — traktuj `nectar_estimated_usd_burned_total`
+#     jako przybliżony wskaźnik poglądowy.
+
+schema_version: 1
+pricing_version: "2026-12-01"
+updated_at: "2026-12-01"
+currency: "USD"
+unit: "per_1m_tokens"
+estimated: true
+notes: >
+  Stawki referencyjne dla tokenów wejściowych (input) i wyjściowych (output) w USD
+  za 1 000 000 tokenów. W przypadku honeypotu wygenerowane odpowiedzi HTTP/MCP/SSH
+  trafiają do kontekstu agenta AI jako tokeny wejściowe (input), natomiast modele
+  rozumujące (reasoning) dodatkowo spalają tokeny wyjściowe podczas analizy payloadu.
+
+tiers:
+  mini:
+    label: "Mini / Fast Tier"
+    description: "Lekkie modele ekonomiczne (klasy GPT-4o-mini / Claude Haiku / Gemini Flash)."
+    reference_models:
+      - "gpt-4o-mini"
+      - "claude-3.5-haiku"
+      - "gemini-2.0-flash"
+    input_usd_per_1m: 0.15
+    output_usd_per_1m: 0.60
+    blended_usd_per_1m: 0.25
+    estimated: true
+    source: "Public API pricing snapshots (verify against provider billing pages)"
+
+  frontier:
+    label: "Frontier Tier"
+    description: "Główne modele ogólnego przeznaczenia (klasy GPT-4o / Claude Sonnet / Gemini Pro)."
+    reference_models:
+      - "gpt-4o"
+      - "claude-sonnet"
+      - "gemini-pro"
+    input_usd_per_1m: 2.50
+    output_usd_per_1m: 10.00
+    blended_usd_per_1m: 3.50
+    estimated: true
+    source: "Public API pricing snapshots (verify against provider billing pages)"
+
+  reasoning:
+    label: "Reasoning Tier"
+    description: "Modele rozumujące o wysokim koszcie analizy kontekstu (klasy o3 / o1 / DeepSeek-R1)."
+    reference_models:
+      - "o1"
+      - "o3"
+      - "deepseek-r1"
+    input_usd_per_1m: 10.00
+    output_usd_per_1m: 40.00
+    blended_usd_per_1m: 15.00
+    estimated: true
+    source: "Public API pricing snapshots (verify against provider billing pages)"
+
+tokenizers:
+  o200k:
+    method: "tiktoken (o200k_base)"
+    accuracy: "Dokładny z błędem <1–2% na granicach klocków CFG."
+    estimated: false
+  claude:
+    method: "Kalibrowany estymator względem o200k"
+    accuracy: "Przybliżenie (tokenizer Anthropic nie jest publiczny)."
+    estimated: true
+  sentencepiece:
+    method: "Model referencyjny Llama 3 / SentencePiece"
+    accuracy: "Przybliżenie dla rodziny Gemini / Llama / Mistral."
+    estimated: true

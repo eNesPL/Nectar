@@ -25,11 +25,11 @@ import (
 )
 
 const (
-	defaultPort           = 6379
-	defaultIdleTimeout    = 2 * time.Minute
-	defaultMaxSessionDur  = 10 * time.Minute
-	maxLoggedCmdBytes     = 4096
-	usdPerO200kToken      = 2.50 / 1_000_000.0
+	defaultPort          = 6379
+	defaultIdleTimeout   = 2 * time.Minute
+	defaultMaxSessionDur = 10 * time.Minute
+	maxLoggedCmdBytes    = 4096
+	usdPerO200kToken     = 2.50 / 1_000_000.0
 )
 
 // Module implements a stateless RESP2/RESP3 Redis honeypot emulator.
@@ -38,9 +38,9 @@ type Module struct {
 	mc   config.ModuleConfig
 	port int
 
-	keys      []string
-	keyTypes  map[string]string
-	baseCfg   map[string]string
+	keys     []string
+	keyTypes map[string]string
+	baseCfg  map[string]string
 
 	mu       sync.RWMutex
 	addr     string

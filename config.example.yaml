@@ -1,0 +1,145 @@
+# Nectar — Przykładowa konfiguracja (DESIGN.md sekcja 12.2)
+#
+# Skopiuj ten plik jako config.yaml i dostosuj porty/limity do swojego VPS.
+# Uwaga: zmiana `persona` przy istniejącej tożsamości wymaga flagi `--regen-identity`
+# lub komendy `nectar identity regen --config config.yaml`.
+
+# Persona spójności usług i banerów (obrona przed Shodan Honeyscore):
+# ai-cloud-node | web-app-stack | iot-edge-gateway | custom
+persona: ai-cloud-node
+
+# Katalog trwałych danych (SQLite WAL, tożsamość persony, fallback sekretu, token UI, kwarantanna)
+data_dir: /data
+
+# Zarządzanie sekretami (HMAC-SHA256 seed dla labiryntu i honey-creds)
+# Jeśli server_secret_file jest pusty lub nie istnieje, Nectar utworzy <data_dir>/secret (0400).
+# Nigdy nie wpisuj samego sekretu w config.yaml!
+secrets:
+  server_secret_file: /run/secrets/nectar_secret
+  previous_secret_file: ""      # poprzedni sekret podczas 30-dniowego okresu rotacji
+
+# Limity anty-Self-DoS (DESIGN.md sekcja 6.3)
+limits:
+  max_conn_per_ip: 10
+  max_conn_per_subnet24: 50
+  global_max_conn: 3000
+  max_long_streams: 300         # osobny limit dla długich strumieni SSE (Ollama/OpenAI/MCP)
+  max_connection_duration:
+    http: 30s
+    stream: 5m
+    ssh: 10m
+
+# Telemetria cold-path (asynchroniczny ring-buffer drop-on-full -> SQLite / opcjonalnie VictoriaLogs)
+telemetry:
+  ring_size: 8192
+  victoria_logs_url: ""         # np. http://victorialogs:9428 w profilu tpot-lite
+
+# Moduły protokołowe
+modules:
+  # --- Zaimplementowane w buildzie MVP (Etap 2 + 3a) ---
+  http:
+    enabled: true
+    ports: [8080]               # w produkcji np. [80] (wymaga CAP_NET_BIND_SERVICE lub mapowania portów)
+    tls_ports: [8443]           # w produkcji np. [443]
+    seo_whitelist: true         # zero-FP dla zweryfikowanych botów Googlebot/Bingbot
+
+  mcp:
+    enabled: true
+    port: 8081                  # Model Context Protocol (HTTP/SSE, ghost tools + context bombs)
+
+  ollama:
+    enabled: true
+    port: 11434                 # Pułapka Ollama API (zapis promptów + wolny stream SSE)
+
+  openai:
+    enabled: true
+    port: 8000                  # Pułapka OpenAI/vLLM API (/v1/chat/completions)
+
+  ssh:
+    enabled: true
+    port: 2222                  # Dual-mode SSH (Endlessh pre-auth tarpit + Cowrie VFS shell)
+    auth_mode: accept_root_any  # accept_root_any | honey_creds_priority
+    fake_failures_before_accept: 1
+
+  redis:
+    enabled: true
+    port: 6379                  # Bezstanowy emulator RESP2/RESP3 z korelacją honey-creds
+
+  # Nano Web UI (włączony domyślnie, chyba że ustawisz enabled: false)
+  ui:
+    enabled: true
+    bind: 127.0.0.1:9090
+
+  # --- Planowane w Etapie 3b (bazy danych) — obecnie logują ostrzeżenie ---
+  postgres:
+    enabled: false
+    port: 5432
+  mysql:
+    enabled: false
+    port: 3306
+  mongodb:
+    enabled: false
+    port: 27017
+  elasticsearch:
+    enabled: false
+    port: 9200
+  mssql:
+    enabled: false
+    port: 1433
+
+  # --- Planowane w Etapie 3c (infra / IoT / catch-all / ICS) — obecnie logują ostrzeżenie ---
+  telnet:
+    enabled: false
+    port: 2323
+  adb:
+    enabled: false
+    port: 5555
+  k8s:
+    enabled: false
+    port: 6443
+  vault:
+    enabled: false
+    port: 8200
+  docker:
+    enabled: false
+    port: 2375
+  dns:
+    enabled: false
+    port: 5353
+  ftp:
+    enabled: false
+    port: 2121
+  smtp:
+    enabled: false
+    port: 2525
+  heralding:
+    enabled: false
+    ports: [110, 143, 1080, 5900]
+  tcp_sink:
+    enabled: false
+    ports: []
+  ics:
+    enabled: false
+    ports: [5020, 1610]
+
+# Prywatność i minimalizacja danych (DESIGN.md sekcja 10)
+privacy:
+  mask_passwords: false         # true = zapisuj hash + długość + klasę zamiast pełnego hasła
+  ip_log_retention_days: 7
+
+# Automatyczna retencja dysku (ochrona małych VPS)
+retention:
+  retention_days: 30
+  max_db_size_mb: 500
+  max_quarantine_mb: 256
+
+# Sidecar nectar-egress (rdzeń nectar-core nigdy nie otwiera połączeń wychodzących!)
+egress:
+  enabled: false
+  webhook_url_file: ""
+  allowed_hosts: []
+
+# Konfiguracja panelu Nano Web UI (/healthz, /metrics, /api/*)
+ui:
+  bind: 127.0.0.1:9090
+  auth_token_file: /run/secrets/nectar_ui

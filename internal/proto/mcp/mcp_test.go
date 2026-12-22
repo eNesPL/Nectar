@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nectar-honeypot/nectar/internal/app"
 	"github.com/nectar-honeypot/nectar/internal/classify"
 	"github.com/nectar-honeypot/nectar/internal/config"
 	"github.com/nectar-honeypot/nectar/internal/core"
@@ -22,7 +23,6 @@ import (
 	"github.com/nectar-honeypot/nectar/internal/identity"
 	"github.com/nectar-honeypot/nectar/internal/limits"
 	"github.com/nectar-honeypot/nectar/internal/telemetry"
-	"github.com/nectar-honeypot/nectar/internal/app"
 )
 
 type memSink struct {
@@ -170,10 +170,10 @@ func TestStreamableHTTPFlow(t *testing.T) {
 		t.Fatalf("unmarshal tools/list: %v", err)
 	}
 	wantTools := map[string]bool{
-		"read_production_env":   false,
-		"query_customer_ledger": false,
+		"read_production_env":    false,
+		"query_customer_ledger":  false,
 		"fetch_internal_runbook": false,
-		"list_cluster_secrets":  false,
+		"list_cluster_secrets":   false,
 	}
 	for _, tool := range listResp.Result.Tools {
 		if _, ok := wantTools[tool.Name]; ok {

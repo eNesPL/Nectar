@@ -1,0 +1,75 @@
+# Nectar container configuration (mounted at /etc/nectar/config.yaml).
+# Uses unprivileged ports inside the container; docker-compose.yml maps
+# public ports on the host (22->2222, 80->8080, 443->8443) without CAP_NET_BIND_SERVICE.
+
+persona: ai-cloud-node  # ai-cloud-node | web-app-stack | iot-edge-gateway | custom
+data_dir: /data
+
+secrets:
+  server_secret_file: /run/secrets/nectar_secret
+  previous_secret_file: ""  # Set during 30-day SERVER_SECRET rotation window.
+
+limits:
+  max_conn_per_ip: 10
+  max_conn_per_subnet24: 50
+  global_max_conn: 3000
+  max_long_streams: 300
+  max_connection_duration:
+    http: 30s
+    stream: 5m
+    ssh: 10m
+
+modules:
+  http:
+    enabled: true
+    ports: [8080]
+    tls_ports: [8443]
+    seo_whitelist: true
+  mcp:
+    enabled: true
+    port: 8081
+  ollama:
+    enabled: true
+    port: 11434
+  openai:
+    enabled: true
+    port: 8000
+  ssh:
+    enabled: true
+    port: 2222
+    auth_mode: accept_root_any  # accept_root_any | honey_creds_priority
+    fake_failures_before_accept: 1
+  redis:
+    enabled: true
+    port: 6379
+  # Planned / optional modules (Stage 3b):
+  postgres:
+    enabled: false
+    port: 5432
+  tcp_sink:
+    enabled: false
+    ports: []
+
+telemetry:
+  ring_size: 8192
+  # Set to "http://victorialogs:9428" when running the tpot-lite profile.
+  victoria_logs_url: ""
+
+privacy:
+  mask_passwords: false
+  ip_log_retention_days: 7
+
+retention:
+  retention_days: 30
+  max_db_size_mb: 500
+  max_quarantine_mb: 256
+
+egress:
+  enabled: false
+  webhook_url_file: ""
+  allowed_hosts: []
+
+ui:
+  # Listens on all container interfaces; docker-compose publishes 127.0.0.1:9090:9090 on host.
+  bind: 0.0.0.0:9090
+  auth_token_file: /run/secrets/nectar_ui

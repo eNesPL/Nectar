@@ -27,11 +27,11 @@ var (
 	reBacktick     = regexp.MustCompile("`([^`]{2,512})`")
 
 	// Obfuscation decoders (RE2, no backtracking).
-	reBase64Pipe     = regexp.MustCompile(`(?i)\b(?:echo|printf)\s+(?:-[neE]+\s+)*["']?([A-Za-z0-9+/=_\s-]{8,})["']?\s*\|\s*(?:busybox\s+|openssl\s+(?:enc\s+)?)?base64\s+(?:-[a-zA-Z]*d[a-zA-Z]*|--decode|-D)`)
-	reBase64HereStr  = regexp.MustCompile(`(?i)(?:busybox\s+)?base64\s+(?:-[a-zA-Z]*d[a-zA-Z]*|--decode|-D)\s*<<<\s*["']?([A-Za-z0-9+/=_-]{8,})["']?`)
-	rePyBase64       = regexp.MustCompile(`(?i)b64decode\(\s*b?["']([A-Za-z0-9+/=_-]{8,})["']\s*\)`)
-	reHexPipeXXD     = regexp.MustCompile(`(?i)\b(?:echo|printf)\s+(?:-[neE]+\s+)*["']?([0-9a-fA-F\s]{8,})["']?\s*\|\s*(?:busybox\s+)?xxd\s+(?:-[a-zA-Z]*r[a-zA-Z]*\s*(?:-[a-zA-Z]*p[a-zA-Z]*)?|-[a-zA-Z]*p[a-zA-Z]*\s+-[a-zA-Z]*r[a-zA-Z]*)`)
-	reHexEscapes     = regexp.MustCompile(`(?:\\x[0-9a-fA-F]{2}){4,}`)
+	reBase64Pipe    = regexp.MustCompile(`(?i)\b(?:echo|printf)\s+(?:-[neE]+\s+)*["']?([A-Za-z0-9+/=_\s-]{8,})["']?\s*\|\s*(?:busybox\s+|openssl\s+(?:enc\s+)?)?base64\s+(?:-[a-zA-Z]*d[a-zA-Z]*|--decode|-D)`)
+	reBase64HereStr = regexp.MustCompile(`(?i)(?:busybox\s+)?base64\s+(?:-[a-zA-Z]*d[a-zA-Z]*|--decode|-D)\s*<<<\s*["']?([A-Za-z0-9+/=_-]{8,})["']?`)
+	rePyBase64      = regexp.MustCompile(`(?i)b64decode\(\s*b?["']([A-Za-z0-9+/=_-]{8,})["']\s*\)`)
+	reHexPipeXXD    = regexp.MustCompile(`(?i)\b(?:echo|printf)\s+(?:-[neE]+\s+)*["']?([0-9a-fA-F\s]{8,})["']?\s*\|\s*(?:busybox\s+)?xxd\s+(?:-[a-zA-Z]*r[a-zA-Z]*\s*(?:-[a-zA-Z]*p[a-zA-Z]*)?|-[a-zA-Z]*p[a-zA-Z]*\s+-[a-zA-Z]*r[a-zA-Z]*)`)
+	reHexEscapes    = regexp.MustCompile(`(?:\\x[0-9a-fA-F]{2}){4,}`)
 
 	// IOC extractors.
 	reURL       = regexp.MustCompile(`(?i)\b(?:https?|ftp|tftp|sftp|stratum\+tcp|stratum\+ssl|stratum\+udp)://[^\s"'<>|;)]+`)
@@ -48,10 +48,10 @@ var (
 	reDownloadPy   = regexp.MustCompile(`(?i)\b(?:python3?|perl)\b.*\b(?:urllib|requests|http\.client|LWP::Simple|IO::Socket)\b`)
 	reInstallCmd   = regexp.MustCompile(`(?i)^[(\s]*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+)*(?:sudo\s+)?(?:python3?\s+-m\s+)?(apt-get|apt|yum|dnf|apk|pip3?|npm|dpkg|zypper|pacman)\b(.*)$`)
 
-	rePersistSSH    = regexp.MustCompile(`(?i)(?:authorized_keys|\bssh-(?:rsa|ed25519|dss)\b|\becdsa-sha2-nistp)`)
-	rePersistWrite  = regexp.MustCompile(`(?i)(?:>>?|tee\b|sed\b|cp\b|mv\b|printf\b|echo\b)`)
-	rePersistCron   = regexp.MustCompile(`(?i)(?:\bcrontab\b|/etc/cron|/var/spool/cron|/etc/rc\.local|\bsystemctl\s+enable\b|/etc/systemd/system)`)
-	rePersistUser   = regexp.MustCompile(`(?i)^[(\s]*(?:sudo\s+)?(?:useradd|adduser|usermod|chpasswd|passwd)\b`)
+	rePersistSSH   = regexp.MustCompile(`(?i)(?:authorized_keys|\bssh-(?:rsa|ed25519|dss)\b|\becdsa-sha2-nistp)`)
+	rePersistWrite = regexp.MustCompile(`(?i)(?:>>?|tee\b|sed\b|cp\b|mv\b|printf\b|echo\b)`)
+	rePersistCron  = regexp.MustCompile(`(?i)(?:\bcrontab\b|/etc/cron|/var/spool/cron|/etc/rc\.local|\bsystemctl\s+enable\b|/etc/systemd/system)`)
+	rePersistUser  = regexp.MustCompile(`(?i)^[(\s]*(?:sudo\s+)?(?:useradd|adduser|usermod|chpasswd|passwd)\b`)
 
 	reMinerKw       = regexp.MustCompile(`(?i)\b(?:xmrig|xmr-stak|minerd|cpuminer|t-rex|lolminer|nbminer|nanominer|kinsing|kdevtmpfsi|cryptonight|randomx|moneroocean|supportxmr|nanopool|minexmr|f2pool|ethermine|nicehash|hashvault)\b|stratum\+(?:tcp|ssl|udp)://`)
 	reMinerCPUProbe = regexp.MustCompile(`(?i)\b(?:nproc|lscpu|/proc/cpuinfo)\b`)
