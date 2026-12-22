@@ -459,3 +459,49 @@ func TestModuleStartShutdown(t *testing.T) {
 		t.Fatalf("server did not respond on /healthz at %s", addr)
 	}
 }
+
+
+func TestCampaignEventHistoryAPI(t *testing.T) {
+	mod, store, _ := setupTestUI(t, nil)
+	now := time.Now().UTC()
+	if err := store.WriteBatch([]telemetry.Event{
+		{
+			TS: now,
+			Type: "request",
+			CampaignID: "history-campaign",
+			Protocol: "http",
+			ActorClass: "ai_agent",
+			Fields: map[string]any{
+				"method": "GET",
+				"url": "/internal-docs/?page=3",
+				"query": "page=3",
+				"user_agent": "GPTBot/1.0",
+			},
+		},
+	}); err != nil {
+		t.Fatalf("WriteBatch: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/events?campaign_id=history-campaign&last=24h&limit=10", nil)
+	req.Header.Set("Authorization", "Bearer "+mod.Token())
+	rec := httptest.NewRecorder()
+	mod.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/api/events status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var payload struct {
+		Events []telemetry.EventRecord `json:"events"`
+		Total int64 `json:"total"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode events response: %v", err)
+	}
+	if payload.Total != 1 || len(payload.Events) != 1 {
+		t.Fatalf("unexpected event response: total=%d events=%d", payload.Total, len(payload.Events))
+	}
+	ev := payload.Events[0]
+	if ev.CampaignID != "history-campaign" || ev.Fields["query"] != "page=3" || ev.Fields["user_agent"] != "GPTBot/1.0" {
+		t.Fatalf("unexpected event details: %+v", ev)
+	}
+}
