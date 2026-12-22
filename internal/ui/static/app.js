@@ -6,7 +6,10 @@
   const state = {
     token: sessionStorage.getItem(TOKEN_KEY) || "",
     activeTab: "overview",
-    range: "24h",
+    range: "30d",
+    events: [],
+    eventTotal: 0,
+    eventOffset: 0,
     report: null,
     campaigns: [],
     sessions: [],
@@ -300,6 +303,10 @@
       renderCampaigns();
       renderSessionList();
 
+      if (state.activeTab === "history") {
+        await loadEvents();
+      }
+
       if (state.selectedSessionId) {
         const stillExists = state.sessions.some((s) => s.session_id === state.selectedSessionId);
         if (!stillExists) {
@@ -313,6 +320,99 @@
       if (err && err.message === "unauthorized") return;
       showStatus("Błąd ładowania danych: " + (err ? err.message : "nieznany"));
     }
+  }
+
+
+  async function loadEvents() {
+    const params = new URLSearchParams();
+    params.set("last", state.range);
+    params.set("limit", "100");
+    params.set("offset", String(state.eventOffset));
+    const campaign = document.getElementById("event-campaign-filter").value.trim();
+    const search = document.getElementById("event-search").value.trim();
+    const type = document.getElementById("event-type").value;
+    if (campaign) params.set("campaign_id", campaign);
+    if (search) params.set("q", search);
+    if (type) params.set("type", type);
+
+    const tbody = document.getElementById("events-body");
+    tbody.replaceChildren(el("tr", null, el("td", { colspan: "6", class: "muted", text: "Ładowanie historii..." })));
+    try {
+      const resp = await apiFetch("/api/events?" + params.toString());
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      state.events = data.events || [];
+      state.eventTotal = Number(data.total || 0);
+      renderEventHistory();
+    } catch (err) {
+      if (err && err.message === "unauthorized") return;
+      tbody.replaceChildren(el("tr", null, el("td", { colspan: "6", class: "muted", text: "Nie udało się załadować historii: " + err.message })));
+    }
+  }
+
+  function openCampaignHistory(campaignID) {
+    document.getElementById("event-campaign-filter").value = campaignID || "";
+    document.getElementById("event-search").value = "";
+    document.getElementById("event-type").value = "";
+    state.eventOffset = 0;
+    switchTab("history");
+    loadEvents();
+  }
+
+  function renderEventHistory() {
+    const tbody = document.getElementById("events-body");
+    const count = document.getElementById("event-count");
+    clear(tbody);
+    count.textContent = fmtNum(state.eventTotal) + " zdarzeń";
+    const start = state.eventTotal === 0 ? 0 : state.eventOffset + 1;
+    const end = Math.min(state.eventOffset + state.events.length, state.eventTotal);
+    document.getElementById("event-prev").disabled = state.eventOffset <= 0;
+    document.getElementById("event-next").disabled = end >= state.eventTotal;
+    if (!state.events.length) {
+      tbody.appendChild(el("tr", null, el("td", { colspan: "6", class: "muted", text: "Brak zdarzeń dla wybranych filtrów i zakresu czasu." })));
+      return;
+    }
+    for (const ev of state.events) {
+      const fields = ev.fields || {};
+      const method = fields.method ? String(fields.method) + " " : "";
+      const url = fields.url || fields.path || fields.prompt || fields.command || fields.filename || fields.kind || "-";
+      const secondary = [
+        fields.query && !fields.url ? "query: " + fields.query : "",
+        fields.kind ? "probe: " + fields.kind : "",
+        ev.canary ? "canary: " + ev.canary : "",
+        ev.template ? "template: " + ev.template : "",
+        fields.referer ? "referer: " + fields.referer : "",
+      ].filter(Boolean).join(" · ");
+      const client = fields.user_agent || ev.actor_class || "-";
+      const clientExtra = fields.ja4 ? "JA4 " + fields.ja4 : "";
+      const campaignCell = ev.campaign_id
+        ? el("button", { type: "button", class: "link-button mono", text: ev.campaign_id, title: "Pokaż pełną historię tej kampanii", onclick: () => openCampaignHistory(ev.campaign_id) })
+        : "-";
+      const volume = Number(ev.bytes_sent || 0) > 0
+        ? fmtBytes(ev.bytes_sent)
+        : (Number(ev.tokens_o200k || 0) > 0 ? fmtNum(ev.tokens_o200k) + " tok." : "-");
+      const row = el(
+        "tr",
+        null,
+        el("td", { class: "mono muted", text: fmtTime(ev.ts) }),
+        el("td", null,
+          el("span", { class: "badge badge-proto", text: ev.type || "event" }),
+          el("div", { class: "muted event-protocol", text: (ev.protocol || ev.module || "-") + (ev.actor_class ? " · " + ev.actor_class : "") })
+        ),
+        el("td", { class: "event-request-cell" },
+          el("div", { class: "mono event-url", text: method + url }),
+          secondary ? el("div", { class: "muted event-secondary", text: secondary }) : null
+        ),
+        el("td", { class: "event-client-cell" },
+          el("div", { text: client }),
+          clientExtra ? el("div", { class: "muted mono", text: clientExtra }) : null
+        ),
+        el("td", null, campaignCell),
+        el("td", { class: "num", text: volume })
+      );
+      tbody.appendChild(row);
+    }
+    tbody.appendChild(el("tr", null, el("td", { colspan: "6", class: "muted event-range-note", text: "Wyświetlono " + fmtNum(start) + "–" + fmtNum(end) + " z " + fmtNum(state.eventTotal) + " zdarzeń." })));
   }
 
   // Renderers
@@ -372,7 +472,7 @@
         el(
           "tr",
           null,
-          el("td", { class: "mono", text: c.campaign_id }),
+          el("td", null, el("button", { type: "button", class: "link-button mono", text: c.campaign_id, title: "Pokaż historię kampanii", onclick: () => openCampaignHistory(c.campaign_id) })),
           el("td", null, el("span", { class: "badge badge-actor", text: c.actor_class || "unknown" })),
           el(
             "td",
@@ -968,6 +1068,9 @@
     if (tab === "sessions" && !state.selectedSessionId && state.sessions.length > 0) {
       selectSession(state.sessions[0].session_id);
     }
+    if (tab === "history") {
+      loadEvents();
+    }
   }
 
   document.querySelectorAll(".tab").forEach((btn) => {
@@ -989,6 +1092,8 @@
     state.report = null;
     state.campaigns = [];
     state.sessions = [];
+    state.events = [];
+    state.eventTotal = 0;
     state.selectedSessionId = "";
     sessionStorage.removeItem(TOKEN_KEY);
     showAuth("");
@@ -997,6 +1102,30 @@
   document.getElementById("campaign-filter").addEventListener("input", renderCampaigns);
   document.getElementById("campaign-cross-only").addEventListener("change", renderCampaigns);
   document.getElementById("session-filter").addEventListener("input", renderSessionList);
+  document.getElementById("event-search-btn").addEventListener("click", () => { state.eventOffset = 0; loadEvents(); });
+  document.getElementById("event-clear-btn").addEventListener("click", () => {
+    document.getElementById("event-campaign-filter").value = "";
+    document.getElementById("event-search").value = "";
+    document.getElementById("event-type").value = "";
+    state.eventOffset = 0;
+    loadEvents();
+  });
+  document.getElementById("event-prev").addEventListener("click", () => {
+    state.eventOffset = Math.max(0, state.eventOffset - 100);
+    loadEvents();
+  });
+  document.getElementById("event-next").addEventListener("click", () => {
+    if (state.eventOffset + 100 < state.eventTotal) {
+      state.eventOffset += 100;
+      loadEvents();
+    }
+  });
+  for (const id of ["event-campaign-filter", "event-search"]) {
+    document.getElementById(id).addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { state.eventOffset = 0; loadEvents(); }
+    });
+  }
+  document.getElementById("event-type").addEventListener("change", () => { state.eventOffset = 0; loadEvents(); });
 
   document.getElementById("auth-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
