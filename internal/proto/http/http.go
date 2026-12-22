@@ -344,7 +344,7 @@ func redactURLQuery(raw string) string {
 	return parsed.String()
 }
 
-var graphQLSecretLiteral = regexp.MustCompile("(?i)\\\\b(password|passwd|secret|token|api[_-]?key|client[_-]?secret)\\\\s*:\\\\s*(\"[^\"]*\"|'[^']*'|[^\\\\s,})]+)")
+var graphQLSecretLiteral = regexp.MustCompile("(?i)\\b(password|passwd|secret|token|api[_-]?key|client[_-]?secret)\\s*:\\s*(\"[^\"]*\"|'[^']*'|[^\\s,})]+)")
 
 func graphQLTelemetryFields(body []byte) map[string]any {
 	var payload struct {
