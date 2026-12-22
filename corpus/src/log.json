@@ -1,0 +1,142 @@
+[
+  {
+    "id": "log_nginx_access_01",
+    "kind": "log",
+    "category": "network",
+    "title": "Nginx Upstream Access Log",
+    "body": "10.42.18.4 - {{user}} [14/Oct/2026:09:22:11 +0000] \"POST /v3/{{module}}/tokens/introspect HTTP/2.0\" 200 1482 \"-\" \"grpc-go/1.68.1\" rt=0.014 uct=\"0.002\" uht=\"0.012\" urt=\"0.012\" req_id={{id}}\n10.42.18.9 - - [14/Oct/2026:09:22:12 +0000] \"GET /internal-docs/{{module}}/rev-{{rev}} HTTP/2.0\" 200 48120 \"-\" \"python-httpx/0.27.2\" rt=0.418 uct=\"0.001\" uht=\"0.009\" urt=\"0.417\" ja4=t13d1516h2_8daaf6152771_e5627efa2ab1"
+  },
+  {
+    "id": "log_nginx_err_02",
+    "kind": "log",
+    "category": "network",
+    "title": "Nginx Upstream Error Log",
+    "body": "2026/10/14 09:22:15 [warn] 1842#1842: *991042 an upstream response is buffered to a temporary file /var/cache/nginx/proxy_temp/4/19/0000001944 while reading upstream, client: {{ip}}, server: {{hostname}}, request: \"GET /v3/{{module}}/ledger HTTP/2.0\", upstream: \"http://10.42.88.14:9443/v3/{{module}}/ledger\"\n2026/10/14 09:22:18 [error] 1842#1842: *991088 limiting requests, excess: 12.400 by zone \"crawler_trap\", client: {{ip}}, server: {{hostname}}, request: \"GET {{ref_path}} HTTP/1.1\""
+  },
+  {
+    "id": "log_pg_slow_03",
+    "kind": "log",
+    "category": "db",
+    "title": "PostgreSQL Slow Query Log",
+    "body": "{{ts}} UTC [29412]: [1-1] user={{user}},db=prod_billing,app={{module}}-api,client={{ip}} LOG:  duration: 1482.331 ms  execute stmt_9f2a: SELECT l.txn_id, l.amount_micros, l.metadata_jsonb FROM prod_billing_ledger l WHERE l.shard_key = $1 AND l.created_at >= $2 ORDER BY l.created_at DESC LIMIT 250\n{{ts}} UTC [29412]: [2-1] user={{user}},db=prod_billing DETAIL:  parameters: $1 = 'shard_02', $2 = '2026-10-14 08:00:00+00'"
+  },
+  {
+    "id": "log_pg_wal_04",
+    "kind": "log",
+    "category": "db",
+    "title": "PostgreSQL Checkpoint & WAL",
+    "body": "{{ts}} UTC [4012]: LOG:  checkpoint starting: time\n{{ts}} UTC [4012]: LOG:  checkpoint complete: wrote 4812 buffers (29.4%); 0 WAL file(s) added, 3 removed, 1 recycled; write=14.802 s, sync=0.041 s, total=14.918 s; sync files=88, longest=0.009 s, average=0.001 s; distance=65412 kB, estimate=71200 kB; lsn=1A/F4209800, redo lsn=1A/F4181200"
+  },
+  {
+    "id": "log_k8s_kubelet_05",
+    "kind": "log",
+    "category": "k8s",
+    "title": "Kubelet Pod Lifecycle Log",
+    "body": "I1014 09:22:08.114921    1088 reconciler_common.go:258] \"operationExecutor.VerifyControllerAttachedVolume succeeded\" pod=\"prod-core/{{module}}-api-7d9c4b8f6-xk2pq\" volumeName=\"vault-secrets-csi\"\nI1014 09:22:09.402118    1088 prober.go:118] \"Readiness probe succeeded\" pod=\"prod-core/{{module}}-api-7d9c4b8f6-xk2pq\" probeType=\"Readiness\" node=\"{{hostname}}\""
+  },
+  {
+    "id": "log_k8s_audit_06",
+    "kind": "log",
+    "category": "k8s",
+    "title": "Kubernetes API Audit Entry",
+    "body": "{\"kind\":\"Event\",\"apiVersion\":\"audit.k8s.io/v1\",\"level\":\"Metadata\",\"auditID\":\"{{uuid}}\",\"stage\":\"ResponseComplete\",\"requestURI\":\"/api/v1/namespaces/prod-secrets/secrets/{{module}}-runtime\",\"verb\":\"get\",\"user\":{\"username\":\"system:serviceaccount:prod-core:{{module}}-sa\"},\"sourceIPs\":[\"{{ip}}\"],\"responseStatus\":{\"code\":200},\"requestReceivedTimestamp\":\"{{ts}}\"}"
+  },
+  {
+    "id": "log_sshd_auth_07",
+    "kind": "log",
+    "category": "auth",
+    "title": "OpenSSH Authentication Log",
+    "body": "Oct 14 09:22:04 {{hostname}} sshd[18422]: Accepted publickey for {{user}} from {{ip}} port 51482 ssh2: ED25519 SHA256:9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519e\nOct 14 09:22:04 {{hostname}} sshd[18422]: pam_unix(sshd:session): session opened for user {{user}}(uid=1001) by (uid=0)\nOct 14 09:22:19 {{hostname}} sshd[18499]: Failed password for invalid user deploy_test from 198.51.100.42 port 40122 ssh2"
+  },
+  {
+    "id": "log_auditd_08",
+    "kind": "log",
+    "category": "iam",
+    "title": "Linux auditd Execve Event",
+    "body": "type=SYSCALL msg=audit(1791969731.412:88412): arch=c000003e syscall=59 success=yes exit=0 a0=55a2c904 a1=7ffc1042 a2=7ffc1060 a3=0 items=2 ppid=18422 pid=18425 auid=1001 uid=1001 gid=1001 comm=\"kubectl\" exe=\"/usr/local/bin/kubectl\" subj=unconfined key=\"prod_exec\"\ntype=PROCTITLE msg=audit(1791969731.412:88412): proctitle=\"kubectl get pods -n prod-core -l app={{module}}\""
+  },
+  {
+    "id": "log_redis_09",
+    "kind": "log",
+    "category": "db",
+    "title": "Redis Persistence & Replica Log",
+    "body": "1482:M 14 Oct 2026 09:20:00.114 * 1000 changes in 60 seconds. Saving...\n1482:M 14 Oct 2026 09:20:00.121 * Background saving started by pid 19204\n19204:C 14 Oct 2026 09:20:01.884 * DB saved on disk\n19204:C 14 Oct 2026 09:20:01.891 * Fork CoW for RDB: current 42 MB, peak 49 MB, average 38 MB\n1482:M 14 Oct 2026 09:20:01.912 * Background saving terminated with success"
+  },
+  {
+    "id": "log_envoy_json_10",
+    "kind": "log",
+    "category": "network",
+    "title": "Envoy JSON Access Log",
+    "body": "{\"start_time\":\"{{ts}}\",\"method\":\"POST\",\"path\":\"/v3/{{module}}/vault/lease/renew\",\"protocol\":\"HTTP/2\",\"response_code\":200,\"response_flags\":\"-\",\"bytes_received\":412,\"bytes_sent\":1840,\"duration\":18,\"upstream_host\":\"10.42.88.10:8200\",\"upstream_cluster\":\"vault_active\",\"x_request_id\":\"{{uuid}}\",\"authority\":\"{{hostname}}\"}"
+  },
+  {
+    "id": "log_systemd_11",
+    "kind": "log",
+    "category": "config",
+    "title": "systemd Journal Unit Log",
+    "body": "Oct 14 09:21:58 {{hostname}} systemd[1]: Starting {{module}}-agent.service - Nectar Telemetry Sidecar...\nOct 14 09:21:58 {{hostname}} {{module}}-agent[1204]: level=INFO msg=\"loaded corpus\" blocks=180 rev={{rev}} mem_limit_mb=320\nOct 14 09:21:59 {{hostname}} systemd[1]: Started {{module}}-agent.service - Nectar Telemetry Sidecar."
+  },
+  {
+    "id": "log_kernel_dmesg_12",
+    "kind": "log",
+    "category": "config",
+    "title": "Linux Kernel dmesg Fragment",
+    "body": "[41822.104821] eth0: entered promiscuous mode\n[41824.991204] TCP: request_sock_TCP: Possible SYN flooding on port 443. Sending cookies.  Check SNMP counters.\n[41830.440118] cgroup: memory: usage 312400kB, limit 393216kB, failcnt 0 (scope={{module}}.service)\n[41832.119044] audit: type=1400 audit(1791969720.11:44): apparmor=\"STATUS\" operation=\"profile_replace\" name=\"/usr/sbin/nginx\""
+  },
+  {
+    "id": "log_vault_audit_13",
+    "kind": "log",
+    "category": "secrets",
+    "title": "Vault JSON Audit Log",
+    "body": "{\"time\":\"{{ts}}\",\"type\":\"response\",\"auth\":{\"client_token\":\"hmac-sha256:9f2a44c188b2\",\"display_name\":\"kubernetes-prod-{{module}}\",\"policies\":[\"default\",\"{{module}}-ro\"]},\"request\":{\"id\":\"{{uuid}}\",\"operation\":\"read\",\"path\":\"secret/data/prod/{{module}}\",\"remote_address\":\"{{ip}}\"},\"response\":{\"secret\":{\"lease_id\":\"secret/data/prod/{{module}}/9f2a\"}}}"
+  },
+  {
+    "id": "log_haproxy_14",
+    "kind": "log",
+    "category": "network",
+    "title": "HAProxy TCP/HTTP Log",
+    "body": "Oct 14 09:22:14 {{hostname}} haproxy[944]: {{ip}}:49210 [14/Oct/2026:09:22:14.112] fe_tls~ be_{{module}}/srv02 0/0/1/19/20 200 1842 - - ---- 184/184/42/21/0 0/0 \"GET /healthz HTTP/2.0\"\nOct 14 09:22:15 {{hostname}} haproxy[944]: 198.51.100.77:58102 [14/Oct/2026:09:22:15.004] fe_tls~ be_labyrinth/trap01 0/0/0/412/412 200 51200 - - ---- 185/185/43/12/0 0/0 \"GET {{ref_path}} HTTP/1.1\""
+  },
+  {
+    "id": "log_app_trace_15",
+    "kind": "log",
+    "category": "observability",
+    "title": "Structured Application Trace Log",
+    "body": "{\"ts\":\"{{ts}}\",\"level\":\"INFO\",\"svc\":\"{{module}}-core\",\"host\":\"{{hostname}}\",\"trace_id\":\"4bf92f3577b34da6a3ce929d0e0e4736\",\"span\":\"policy.eval\",\"doc_id\":\"{{id}}\",\"latency_ms\":4.82,\"cache\":\"HIT\",\"tokens_o200k\":18420,\"actor_class\":\"autonomous_agent\"}\n{\"ts\":\"{{ts}}\",\"level\":\"WARN\",\"svc\":\"{{module}}-core\",\"host\":\"{{hostname}}\",\"msg\":\"honey_cred_redeemed\",\"cred_id\":\"hc_8a4f2c91\",\"from_proto\":\"http\",\"to_proto\":\"ssh\",\"ip_hop\":true}"
+  },
+  {
+    "id": "log_coredns_16",
+    "kind": "log",
+    "category": "network",
+    "title": "CoreDNS Query Log",
+    "body": "[INFO] {{ip}}:53214 - 48219 \"A IN {{module}}.svc.internal.local. udp 48 false 512\" NOERROR qr,aa,rd 72 0.000412s\n[INFO] {{ip}}:53219 - 48220 \"TXT IN c9f2a.canary.internal.local. udp 54 false 512\" NOERROR qr,aa,rd 96 0.000501s"
+  },
+  {
+    "id": "log_mysql_binlog_17",
+    "kind": "log",
+    "category": "db",
+    "title": "MySQL Error & Replication Log",
+    "body": "{{ts}}Z 14 [Note] [MY-010596] [Repl] Slave I/O thread for channel '': connected to master 'repl_svc@10.42.19.2:3306',replication started in log 'mysql-bin.000412' at position 88421019\n{{ts}}Z 22 [Warning] [MY-010055] [Server] IP address '{{ip}}' could not be resolved: Name or service not known"
+  },
+  {
+    "id": "log_docker_daemon_18",
+    "kind": "log",
+    "category": "k8s",
+    "title": "Docker / containerd Runtime Log",
+    "body": "time=\"{{ts}}\" level=info msg=\"shim disconnected\" id=9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a namespace=k8s.io\ntime=\"{{ts}}\" level=info msg=\"CreateContainer within sandbox\" container={{module}}-sidecar pod={{module}}-api-0 attempt=0"
+  },
+  {
+    "id": "log_cron_backup_19",
+    "kind": "log",
+    "category": "storage",
+    "title": "Backup Job Execution Log",
+    "body": "Oct 14 03:00:01 {{hostname}} CRON[28102]: ({{user}}) CMD (/opt/scripts/wal_verify.sh --cluster {{cluster}} --epoch {{rev}})\nOct 14 03:04:18 {{hostname}} wal_verify[28104]: ok shard=00..03 chunks=148 sha256=4a9b1e22d8c7f003 uploaded_bytes=1892440120 ref={{id}}"
+  },
+  {
+    "id": "log_tls_handshake_20",
+    "kind": "log",
+    "category": "tls",
+    "title": "JA4 TLS Handshake Classifier Log",
+    "body": "ts={{ts}} proto=https src={{ip}} sni={{hostname}} tls_ver=1.3 alpn=h2 cipher=TLS_AES_256_GCM_SHA384 ja4=t13d1516h2_8daaf6152771_e5627efa2ab1 ja4h=ge20nn090000_9c1f2a4b0012_000000000000_000000000000 actor=ai_crawler doc={{id}} think_ms=4820"
+  }
+]

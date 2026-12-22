@@ -1,0 +1,142 @@
+[
+  {
+    "id": "txt_ss_sockets_01",
+    "kind": "text",
+    "category": "network",
+    "title": "Socket Table Snapshot (ss -tulnp)",
+    "body": "Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process\ntcp   LISTEN 0      8192   0.0.0.0:443         0.0.0.0:*         users:((\"nginx\",pid=1842,fd=7))\ntcp   LISTEN 0      4096   10.42.18.10:5432    0.0.0.0:*         users:((\"postgres\",pid=4012,fd=6))\ntcp   LISTEN 0      4096   127.0.0.1:6379      0.0.0.0:*         users:((\"redis-server\",pid=1482,fd=8))\ntcp   LISTEN 0      128    127.0.0.1:9090      0.0.0.0:*         users:((\"{{module}}-core\",pid=1204,fd=9))"
+  },
+  {
+    "id": "txt_ps_table_02",
+    "kind": "text",
+    "category": "config",
+    "title": "Process Table Snapshot (ps aux)",
+    "body": "USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\nroot         1  0.0  0.1 169212 13412 ?        Ss   Oct01   0:42 /sbin/init\n{{user}}  1204  2.4  1.8 1482100 148200 ?      Ssl  Oct10  48:19 /usr/local/bin/{{module}}-core --config /etc/{{module}}/config.yaml\npostgres  4012  4.1  8.4 8921400 684120 ?      Ss   Oct01  91:04 /usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main\nredis     1482  1.2  4.9 4381200 398120 ?      Ssl  Oct01  33:12 /usr/bin/redis-server 127.0.0.1:6379"
+  },
+  {
+    "id": "txt_df_lsblk_03",
+    "kind": "text",
+    "category": "storage",
+    "title": "Filesystem & Block Summary",
+    "body": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p1   60G   18G   40G  31% /\n/dev/nvme1n1    500G  184G  291G  39% /var/lib/postgresql\n/dev/nvme2n1     40G  6.2G   32G  17% /data\ntmpfs           7.8G  420K  7.8G   1% /run/secrets\nHOST={{hostname}} CLUSTER={{cluster}} REF={{id}}"
+  },
+  {
+    "id": "txt_lscpu_04",
+    "kind": "text",
+    "category": "config",
+    "title": "CPU Topology Summary",
+    "body": "Architecture:            x86_64\nCPU(s):                  16\nThread(s) per core:      2\nCore(s) per socket:      8\nModel name:              AMD EPYC 9R14 Processor\nVirtualization:          full\nL1d cache:               512 KiB\nL2 cache:                16 MiB\nL3 cache:                64 MiB\nNode:                    {{hostname}} ({{ip}})"
+  },
+  {
+    "id": "txt_cert_dump_05",
+    "kind": "text",
+    "category": "tls",
+    "title": "X.509 Certificate Summary",
+    "body": "Certificate:\n  Data:\n    Version: 3 (0x2)\n    Serial Number: 4f:92:a1:c0:77:03:e8:1b\n    Signature Algorithm: ecdsa-with-SHA256\n    Issuer: CN=Internal Mesh CA v4, O=Internal Infra\n    Validity:\n      Not Before: Jun  1 00:00:00 2026 GMT\n      Not After : Jun  1 00:00:00 2027 GMT\n    Subject: CN={{hostname}}, O=Internal Infra\n    DNS:{{hostname}}, DNS:{{module}}.svc.internal.local"
+  },
+  {
+    "id": "txt_systemd_list_06",
+    "kind": "text",
+    "category": "config",
+    "title": "systemd Active Units Table",
+    "body": "UNIT                        LOAD   ACTIVE SUB     DESCRIPTION\n{{module}}-agent.service    loaded active running Nectar Telemetry Sidecar\nnginx.service               loaded active running High Performance Web Server\npostgresql@16-main.service  loaded active running PostgreSQL Cluster 16-main\nredis-server.service        loaded active running Advanced key-value store\nvault-agent.service         loaded active running HashiCorp Vault Agent"
+  },
+  {
+    "id": "txt_proc_meminfo_07",
+    "kind": "text",
+    "category": "observability",
+    "title": "Linux /proc/meminfo Snapshot",
+    "body": "MemTotal:       32841200 kB\nMemFree:        14210884 kB\nMemAvailable:   24812040 kB\nBuffers:          842112 kB\nCached:          9842100 kB\nSwapCached:            0 kB\nDirty:              4812 kB\nSlab:            1482096 kB\nSReclaimable:    1120440 kB\nHugePages_Total:       0"
+  },
+  {
+    "id": "txt_sha256_manifest_08",
+    "kind": "text",
+    "category": "storage",
+    "title": "Artifact SHA-256 Checksum Manifest",
+    "body": "9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a  {{module}}-core-linux-amd64\n4a9b1e22d8c7f003c1d2e3f4a5b6c7d8e9f00112233445566778899aabbccdde  corpus-blocks-rev{{rev}}.json\na7c2e9f1b408d3316e5a7c9f0123b456d789e0a1b2c3d4e5f60718293a4b5c6d  pricing.yaml\nc4d5e6f7a8b90123456789abcdef0123456789abcdef0123456789abcdef0123  config.yaml"
+  },
+  {
+    "id": "txt_ip_route_09",
+    "kind": "text",
+    "category": "network",
+    "title": "Linux Routing Table Dump",
+    "body": "default via 10.42.0.1 dev eth0 proto dhcp src {{ip}} metric 100\n10.42.0.0/16 dev eth0 proto kernel scope link src {{ip}}\n10.48.12.0/24 via 10.42.0.254 dev eth0 proto ospf metric 20\n10.200.4.0/22 via 10.42.0.253 dev wg0 proto bgp metric 10\n172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown"
+  },
+  {
+    "id": "txt_dig_trace_10",
+    "kind": "text",
+    "category": "network",
+    "title": "DNS Resolution Trace",
+    "body": "; <<>> DiG 9.18.28 <<>> @10.42.0.2 {{module}}.svc.internal.local A\n;; QUESTION SECTION:\n;{{module}}.svc.internal.local. IN A\n;; ANSWER SECTION:\n{{module}}.svc.internal.local. 30 IN A {{ip}}\n;; Query time: 0 msec\n;; SERVER: 10.42.0.2#53(10.42.0.2) (UDP)\n;; WHEN: {{ts}}"
+  },
+  {
+    "id": "txt_crontab_11",
+    "kind": "text",
+    "category": "config",
+    "title": "System Crontab Entries",
+    "body": "SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n*/15 * * * * {{user}} /opt/scripts/wal_checkpoint.sh --cluster {{cluster}}\n0 */1 * * *  {{user}} /opt/scripts/etcd_snap.sh --target s3://wal-archive-{{cluster}}\n0 3 * * *    {{user}} /opt/scripts/verify_checksums.sh --rev {{rev}}\n30 4 * * 0   root     /usr/local/bin/cert-renew-check --host {{hostname}}"
+  },
+  {
+    "id": "txt_dpkg_list_12",
+    "kind": "text",
+    "category": "config",
+    "title": "Installed Package Versions",
+    "body": "ii  openssl                 3.0.14-1~deb12u2 amd64  Secure Sockets Layer toolkit\nii  nginx-core              1.26.2-1         amd64  nginx web/proxy server\nii  postgresql-16           16.4-1.pgdg120+2 amd64  object-relational SQL database\nii  redis-server            5:7.4.1-1        amd64  Persistent key-value database\nii  openssh-server          1:9.2p1-2+deb12u3 amd64 secure shell (SSH) server"
+  },
+  {
+    "id": "txt_env_dump_13",
+    "kind": "text",
+    "category": "secrets",
+    "title": "Sanitized Runtime Environment",
+    "body": "SERVICE={{module}}-core\nCLUSTER={{cluster}}\nNODE={{hostname}}\nNODE_IP={{ip}}\nDOC_ID={{id}}\nTRACE_UUID={{uuid}}\nVAULT_ROLE={{module}}-prod-role\nLOG_LEVEL=info\nGOMEMLIMIT=326MiB\nGOGC=75\nMETRICS_ADDR=127.0.0.1:9090"
+  },
+  {
+    "id": "txt_kernel_modules_14",
+    "kind": "text",
+    "category": "config",
+    "title": "Loaded Kernel Modules",
+    "body": "Module                  Size  Used by\nnf_tables             274432  14 nft_ct,nft_nat\nnf_conntrack          184320  4 nf_nat,nft_ct\nwireguard             110592  0\nbr_netfilter           32768  0\noverlay               163840  18\nnvme                   57344  3"
+  },
+  {
+    "id": "txt_sysctl_dump_15",
+    "kind": "text",
+    "category": "network",
+    "title": "Active sysctl Values",
+    "body": "net.core.somaxconn = 8192\nnet.core.rmem_max = 16777216\nnet.core.wmem_max = 16777216\nnet.ipv4.tcp_congestion_control = bbr\nnet.ipv4.tcp_fastopen = 3\nnet.ipv4.tcp_syncookies = 1\nkernel.randomize_va_space = 2\nkernel.kptr_restrict = 2\nfs.file-max = 2097152"
+  },
+  {
+    "id": "txt_iptables_stats_16",
+    "kind": "text",
+    "category": "network",
+    "title": "Packet Filter Counter Dump",
+    "body": "Chain INPUT (policy DROP 4812 packets, 284K bytes)\n pkts bytes target     prot opt in     out     source               destination\n98120  14M  ACCEPT     all  --  lo     *       0.0.0.0/0            0.0.0.0/0\n 482K 112M  ACCEPT     tcp  --  eth0   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:443 ctstate NEW,ESTABLISHED\n18420 1.9M  ACCEPT     tcp  --  eth0   *       10.42.0.0/16         0.0.0.0/0            multiport dports 5432,6379,9090"
+  },
+  {
+    "id": "txt_k8s_nodes_17",
+    "kind": "text",
+    "category": "k8s",
+    "title": "Kubernetes Node Status Table",
+    "body": "NAME                          STATUS   ROLES           AGE   VERSION   INTERNAL-IP\n{{hostname}}                  Ready    worker,gpu      84d   v1.31.2   {{ip}}\nprod-iad-05.internal.local    Ready    worker          84d   v1.31.2   10.42.18.15\nprod-iad-cp01.internal.local  Ready    control-plane   140d  v1.31.2   10.42.0.11\nprod-iad-cp02.internal.local  Ready    control-plane   140d  v1.31.2   10.42.0.12"
+  },
+  {
+    "id": "txt_redis_keys_18",
+    "kind": "text",
+    "category": "db",
+    "title": "Redis Keyspace Sample",
+    "body": "sess:{{module}}:9f2a44c1  (hash, ttl=3420s)\nratelimit:ja4:t13d1516h2_8daaf6152771  (string, ttl=58s)\nlock:migration:epoch_{{rev}}  (string, ttl=120s)\nlease:vault:{{module}}:8a4f  (hash, ttl=1800s)\nflag:ff_{{module}}_v3_routing  (string, ttl=-1)"
+  },
+  {
+    "id": "txt_pg_activity_19",
+    "kind": "text",
+    "category": "db",
+    "title": "PostgreSQL pg_stat_activity Snapshot",
+    "body": " pid  | usename        | application_name | client_addr  | state  | wait_event | query\n------+----------------+------------------+--------------+--------+------------+----------------------------------\n29412 | {{user}}       | {{module}}-api   | {{ip}}       | active | ClientRead | SELECT * FROM prod_billing_ledger\n 4018 | repl_svc       | walreceiver      | 10.42.19.2   | active | WalSender  | START_REPLICATION SLOT s1 1A/F4\n29501 | svc_backup_wal | pg_dump          | 10.48.12.5   | idle   | ClientRead | COMMIT"
+  },
+  {
+    "id": "txt_index_footer_20",
+    "kind": "text",
+    "category": "api",
+    "title": "Diagnostic Cross-Reference Summary",
+    "body": "DOC_ID={{id}}\nPAGINATION=Strona {{page}} z {{pages}}\nREVISION={{rev}}\nHOST={{hostname}}\nNEXT_REF={{ref_id}}\nNEXT_PATH={{ref_path}}\nGENERATED_AT={{ts}}"
+  }
+]

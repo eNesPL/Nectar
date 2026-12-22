@@ -1,0 +1,43 @@
+name: ai-cloud-node
+description: Ubuntu 22.04 GPU inference and cloud control node exposing AI APIs, SSH, databases, and orchestrators.
+os_name: Ubuntu 22.04.4 LTS
+uname: "Linux ml-node-01 6.5.0-28-generic #29~22.04.1-Ubuntu SMP PREEMPT_DYNAMIC x86_64 GNU/Linux"
+ssh_server_version: "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.10"
+nginx_version: "nginx/1.24.0 (Ubuntu)"
+vfs_profile: linux
+hostname_prefixes:
+  - ml-node
+  - gpu-worker
+  - ai-infer
+  - llm-edge
+  - compute-pod
+domains:
+  - internal.cloudops.io
+  - compute.mesh.internal
+  - svc.neuralgrid.net
+  - prod.k8s-east.internal
+allowed_modules:
+  - http
+  - mcp
+  - ollama
+  - openai
+  - ssh
+  - redis
+  - postgres
+  - k8s
+  - vault
+  - docker
+  - ui
+default_ports:
+  http: 8080
+  https: 8443
+  mcp: 8081
+  ollama: 11434
+  openai: 8000
+  ssh: 2222
+  redis: 6379
+  postgres: 5432
+  k8s: 6443
+  vault: 8200
+  docker: 2375
+  ui: 9090

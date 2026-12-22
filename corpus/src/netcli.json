@@ -1,0 +1,142 @@
+[
+  {
+    "id": "net_running_cfg_01",
+    "kind": "netcli",
+    "category": "network",
+    "title": "Running Config Base Block",
+    "body": "!\n! Last configuration change at {{ts}} by {{user}}\n! Doc-Ref: {{id}} | Cluster: {{cluster}}\n!\nhostname {{hostname}}\nno ip http server\nip http secure-server\nip ssh version 2\nip ssh time-out 60\nservice timestamps log datetime msec utc\nservice password-encryption\naaa new-model\naaa authentication login default group tacacs+ local\n!"
+  },
+  {
+    "id": "net_bgp_summary_02",
+    "kind": "netcli",
+    "category": "network",
+    "title": "BGP Neighbor Summary",
+    "body": "CoreSwitch-DC4# show ip bgp summary\nBGP router identifier {{ip}}, local AS number 64512\nNeighbor        V    AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd\n10.42.0.1       4 64513  184920  184892    48219    0    0 42d14h          1284\n10.42.0.2       4 64513  184905  184880    48219    0    0 42d14h          1284\n10.48.0.1       4 64520   92411   92408    48219    0    0 18d06h           412"
+  },
+  {
+    "id": "net_ip_route_03",
+    "kind": "netcli",
+    "category": "network",
+    "title": "IPv4 Routing Table",
+    "body": "CoreSwitch-DC4# show ip route\nCodes: C - connected, S - static, O - OSPF, B - BGP, * - candidate default\nB*    0.0.0.0/0 [20/0] via 10.42.0.1, 42d14h\nC     10.42.0.0/16 is directly connected, Vlan100\nO     10.48.12.0/24 [110/20] via 10.42.0.254, 18d06h, Vlan212\nB     10.200.4.0/22 [200/10] via 10.42.0.253, 09d22h, Tunnel10"
+  },
+  {
+    "id": "net_access_list_04",
+    "kind": "netcli",
+    "category": "iam",
+    "title": "Extended IP Access-List",
+    "body": "ip access-list extended ACL-PROD-{{module}}-IN\n 10 permit tcp 10.42.0.0 0.0.255.255 any eq 443 log (184210 matches)\n 20 permit tcp 10.42.0.0 0.0.255.255 host 10.42.18.10 eq 5432 (98412 matches)\n 30 permit tcp 10.42.0.0 0.0.255.255 host 10.42.18.22 eq 6379 (41209 matches)\n 40 deny   ip any host 169.254.169.254 log (12 matches)\n 50 deny   ip any any log-input (4821 matches)"
+  },
+  {
+    "id": "net_interfaces_05",
+    "kind": "netcli",
+    "category": "network",
+    "title": "Interface Status Table",
+    "body": "CoreSwitch-DC4# show interfaces status\nPort      Name               Status       Vlan       Duplex  Speed Type\nEt1/1     UPLINK-SPINE-01    connected    routed     full    100G  QSFP28-SR4\nEt1/2     UPLINK-SPINE-02    connected    routed     full    100G  QSFP28-SR4\nEt2/1     APP-{{module}}-01  connected    100        full    25G   SFP28-SR\nEt2/2     DB-PG-SHARD-02     connected    212        full    25G   SFP28-SR"
+  },
+  {
+    "id": "net_vlan_brief_06",
+    "kind": "netcli",
+    "category": "network",
+    "title": "VLAN Brief Table",
+    "body": "VLAN Name                             Status    Ports\n---- -------------------------------- --------- -------------------------------\n100  PROD_APP_MESH                    active    Et2/1, Et2/3, Et2/4\n212  PROD_DATA_PG                     active    Et2/2, Et2/5\n220  PROD_CACHE_REDIS                 active    Et2/6, Et2/7\n300  MGMT_BASTION_OOB                 active    Et4/1\n999  BLACKHOLE_UNUSED                 suspend   Et4/48"
+  },
+  {
+    "id": "net_ospf_neigh_07",
+    "kind": "netcli",
+    "category": "network",
+    "title": "OSPF Neighbor Adjacencies",
+    "body": "Neighbor ID     Pri   State           Dead Time   Address         Interface\n10.42.0.254       1   FULL/DR         00:00:34    10.42.0.254     Vlan100\n10.42.0.253       1   FULL/BDR        00:00:37    10.42.0.253     Vlan100\n10.48.0.10        0   FULL/  -        00:00:31    10.48.0.10      Port-channel1"
+  },
+  {
+    "id": "net_bgp_prefix_08",
+    "kind": "netcli",
+    "category": "network",
+    "title": "BGP Table Prefixes",
+    "body": "   Network          Next Hop            Metric LocPrf Weight Path\n*> 10.42.0.0/16     0.0.0.0                  0         32768 i\n*> 10.48.12.0/24    10.42.0.254             20    150      0 64513 i\n*  10.48.12.0/24    10.42.0.253             20    100      0 64513 i\n*> 10.200.4.0/22    10.48.0.1                0    120      0 64520 64521 i"
+  },
+  {
+    "id": "net_logging_09",
+    "kind": "netcli",
+    "category": "observability",
+    "title": "Switch Buffered Syslog",
+    "body": "Syslog logging: enabled (0 messages dropped, 48212 flushes)\n%LINEPROTO-5-UPDOWN: Line protocol on Interface Et2/1, changed state to up\n%BGP-5-ADJCHANGE: neighbor 10.42.0.1 Up (router_id={{ip}})\n%SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: {{user}}] [Source: 10.200.4.12] [localport: 22]\n%ACL-6-DENY: ACL-PROD-{{module}}-IN denied tcp 198.51.100.42 -> 169.254.169.254(80)"
+  },
+  {
+    "id": "net_arp_table_10",
+    "kind": "netcli",
+    "category": "network",
+    "title": "ARP Table Snapshot",
+    "body": "Protocol  Address          Age (min)  Hardware Addr   Type   Interface\nInternet  10.42.0.1              12   001c.73aa.0101  ARPA   Vlan100\nInternet  10.42.18.10             3   5254.009f.2a10  ARPA   Vlan212\nInternet  10.42.18.22             1   5254.009f.2a22  ARPA   Vlan220\nInternet  {{ip}}                  0   5254.008a.4f01  ARPA   Vlan100"
+  },
+  {
+    "id": "net_stp_summary_11",
+    "kind": "netcli",
+    "category": "network",
+    "title": "Spanning-Tree Brief",
+    "body": "VLAN0100\n  Spanning tree enabled protocol rstp\n  Root ID    Priority    24676\n             Address     001c.73aa.0001\n             This bridge is the root\n  Interface           Role Sts Cost      Prio.Nbr Type\n  Et2/1               Desg FWD 1000      128.17   P2p Edge\n  Po1                 Desg FWD 500       128.64   P2p"
+  },
+  {
+    "id": "net_policy_map_12",
+    "kind": "netcli",
+    "category": "network",
+    "title": "QoS Policy-Map Config",
+    "body": "policy-map QOS-EDGE-{{module}}\n class CLASS-CONTROL-PLANE\n  priority percent 10\n  police cir 50 mbps bc 100 ms conform-action transmit exceed-action drop\n class CLASS-DB-REPL\n  bandwidth percent 35\n  random-detect dscp-based\n class class-default\n  fair-queue\n!"
+  },
+  {
+    "id": "net_version_13",
+    "kind": "netcli",
+    "category": "config",
+    "title": "Switch Hardware Version Summary",
+    "body": "Cisco Nexus Operating System (NX-OS) Software\nSoftware: BIOS 05.47, NXOS 10.4(3)F, Build 2026-06-14\nHardware: Nexus9000 C93180YC-FX3 Chassis\nMemory: 32541200 kB | Device: {{hostname}}\nUptime: 142 days, 8 hours, 19 minutes, 44 seconds"
+  },
+  {
+    "id": "net_lldp_14",
+    "kind": "netcli",
+    "category": "network",
+    "title": "LLDP Neighbors Summary",
+    "body": "Device ID                Local Intf      Hold-time  Capability      Port ID\nSpine-DC4-01.internal    Et1/1           120        B,R             Et49/1\nSpine-DC4-02.internal    Et1/2           120        B,R             Et49/1\n{{hostname}}             Et2/1           120        S               ens3f0\npg-shard-02.internal     Et2/2           120        S               ens3f0"
+  },
+  {
+    "id": "net_crypto_sa_15",
+    "kind": "netcli",
+    "category": "tls",
+    "title": "IPsec IKEv2 SA Table",
+    "body": "Session-id: 482, Status: UP-ACTIVE, IKE count: 1, CHILD count: 1\nTunnel-id Local               Remote              Status     Encr/Auth/DH\n  10      {{ip}}/500          198.51.100.10/500   READY      AES-GCM-256/SHA384/grp19\n  child:  10.42.0.0/16 === 10.200.4.0/22  SPI_IN=0x9f2a44c1 SPI_OUT=0x8a4f1902"
+  },
+  {
+    "id": "net_platform_res_16",
+    "kind": "netcli",
+    "category": "observability",
+    "title": "Switch TCAM & CPU Resources",
+    "body": "Hardware Resource        Total    Used     Free    Util%\nIPv4 Unicast Routes     131072   14820   116252    11.3%\nIngress ACL TCAM          4096     812     3284    19.8%\nNAT Sessions             65536    4821    60715     7.4%\nCPU Utilization (5m):   12.4% user, 4.1% kernel, 83.5% idle"
+  },
+  {
+    "id": "net_snmp_cfg_17",
+    "kind": "netcli",
+    "category": "observability",
+    "title": "SNMPv3 Hardened Config",
+    "body": "snmp-server user snmp_ro GRP_MON auth sha256 REDACTED priv aes-128 REDACTED\nsnmp-server group GRP_MON v3 priv read VIEW_RO access ACL-MGMT-SNMP\nsnmp-server view VIEW_RO iso included\nsnmp-server location DC4-RACK-B12\nsnmp-server host 10.42.99.15 traps version 3 priv snmp_ro"
+  },
+  {
+    "id": "net_port_chan_18",
+    "kind": "netcli",
+    "category": "network",
+    "title": "Port-Channel Summary",
+    "body": "Group Port-Channel  Type     Protocol  Member Ports\n-----+-------------+--------+---------+-----------------------------------\n1     Po1(SU)       Eth      LACP      Et1/1(P)  Et1/2(P)\n10    Po10(SU)      Eth      LACP      Et2/1(P)  Et2/3(P)\nFlags: (P) Up in port-channel, (S) Switched, (U) In use"
+  },
+  {
+    "id": "net_prefix_list_19",
+    "kind": "netcli",
+    "category": "network",
+    "title": "BGP Prefix-List Filter",
+    "body": "ip prefix-list PL-PROD-EXPORT seq 10 permit 10.42.0.0/16\nip prefix-list PL-PROD-EXPORT seq 20 permit 10.48.12.0/24\nip prefix-list PL-PROD-EXPORT seq 99 deny 0.0.0.0/0 le 32\nroute-map RM-DRAIN-EDGE permit 10\n match ip address prefix-list PL-PROD-EXPORT\n set as-path prepend 64512 64512 64512"
+  },
+  {
+    "id": "net_tech_footer_20",
+    "kind": "netcli",
+    "category": "api",
+    "title": "CLI Pagination & Cross-Ref",
+    "body": "!\n! --More-- Page {{page}} of {{pages}} (Strona {{page}} z {{pages}})\n! Cross-Ref: {{ref_id}} -> {{ref_path}}\n! Trace-ID: {{uuid}} | Rev: {{rev}}\n!"
+  }
+]

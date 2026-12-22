@@ -1,0 +1,142 @@
+[
+  {
+    "id": "sql_billing_ledger_01",
+    "kind": "sql",
+    "category": "billing",
+    "title": "Billing Ledger DDL",
+    "body": "-- {{id}} | module={{module}} | rev={{rev}}\nCREATE TABLE IF NOT EXISTS prod_billing_ledger (\n    txn_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n    account_id      TEXT NOT NULL,\n    shard_key       VARCHAR(16) NOT NULL,\n    currency        CHAR(3) NOT NULL DEFAULT 'USD',\n    amount_micros   BIGINT NOT NULL CHECK (amount_micros >= 0),\n    sku             TEXT NOT NULL,\n    idempotency_key TEXT UNIQUE NOT NULL,\n    metadata_jsonb  JSONB NOT NULL DEFAULT '{}'::jsonb,\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX IF NOT EXISTS idx_ledger_tenant_ts ON prod_billing_ledger (shard_key, created_at DESC);"
+  },
+  {
+    "id": "sql_oauth_tokens_02",
+    "kind": "sql",
+    "category": "auth",
+    "title": "OAuth Tokens Schema",
+    "body": "CREATE TABLE IF NOT EXISTS oauth_tokens (\n    token_id        UUID PRIMARY KEY,\n    principal       TEXT NOT NULL,\n    scopes          TEXT[] NOT NULL,\n    key_id          VARCHAR(32) NOT NULL,\n    token_hash      BYTEA NOT NULL,\n    issued_ip_hash  CHAR(16) NOT NULL,\n    expires_at      TIMESTAMPTZ NOT NULL,\n    revoked_at      TIMESTAMPTZ,\n    CONSTRAINT chk_exp_after_now CHECK (expires_at > '2026-01-01'::timestamptz)\n);\nCREATE INDEX IF NOT EXISTS idx_oauth_principal_exp ON oauth_tokens (principal, expires_at);"
+  },
+  {
+    "id": "sql_audit_events_03",
+    "kind": "sql",
+    "category": "iam",
+    "title": "Immutable Audit Partition Table",
+    "body": "CREATE TABLE IF NOT EXISTS audit_events (\n    event_id        UUID NOT NULL,\n    occurred_at     TIMESTAMPTZ NOT NULL,\n    actor           TEXT NOT NULL,\n    action          TEXT NOT NULL,\n    target_resource TEXT NOT NULL,\n    decision        VARCHAR(16) NOT NULL,\n    trace_id        CHAR(32) NOT NULL,\n    payload         JSONB NOT NULL,\n    PRIMARY KEY (event_id, occurred_at)\n) PARTITION BY RANGE (occurred_at);\nCREATE TABLE IF NOT EXISTS audit_events_2026_10 PARTITION OF audit_events\n    FOR VALUES FROM ('2026-10-01 00:00:00+00') TO ('2026-11-01 00:00:00+00');"
+  },
+  {
+    "id": "sql_vault_sync_04",
+    "kind": "sql",
+    "category": "secrets",
+    "title": "Vault Lease Sync Table",
+    "body": "CREATE TABLE IF NOT EXISTS vault_sync (\n    lease_id        TEXT PRIMARY KEY,\n    mount_path      TEXT NOT NULL,\n    service_name    TEXT NOT NULL DEFAULT '{{module}}',\n    secret_version  INTEGER NOT NULL,\n    checksum_hex    VARCHAR(64) NOT NULL,\n    ttl_seconds     INTEGER NOT NULL,\n    renewable       BOOLEAN NOT NULL DEFAULT true,\n    synced_at       TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX IF NOT EXISTS idx_vault_sync_svc ON vault_sync (service_name, synced_at DESC);"
+  },
+  {
+    "id": "sql_insert_ledger_05",
+    "kind": "sql",
+    "category": "billing",
+    "title": "Ledger Seed INSERT Batch",
+    "body": "INSERT INTO prod_billing_ledger (txn_id, account_id, shard_key, currency, amount_micros, sku, idempotency_key, metadata_jsonb, created_at) VALUES\n  ('{{uuid}}', 'acct_8a4f2c91', 'shard_02', 'USD', 482900000, 'compute.gpu.h100.sec', 'idem_{{id}}_01', '{\"cluster\":\"{{cluster}}\",\"rev\":\"{{rev}}\"}', '{{ts}}'),\n  ('3f9c2a10-4b8e-4d1f-9a2b-8c7d6e5f4a3b', 'acct_1d7e9b02', 'shard_00', 'USD', 194200000, 'storage.nvme.gb_mo', 'idem_{{id}}_02', '{\"host\":\"{{hostname}}\"}', '{{ts}}')\nON CONFLICT (idempotency_key) DO NOTHING;"
+  },
+  {
+    "id": "sql_rls_policy_06",
+    "kind": "sql",
+    "category": "iam",
+    "title": "Row-Level Security Policy",
+    "body": "ALTER TABLE prod_billing_ledger ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS pol_tenant_isolation ON prod_billing_ledger;\nCREATE POLICY pol_tenant_isolation ON prod_billing_ledger\n    USING (shard_key = current_setting('app.tenant_shard', true))\n    WITH CHECK (shard_key = current_setting('app.tenant_shard', true));\n-- ref: {{ref_id}} ({{ref_path}})"
+  },
+  {
+    "id": "sql_matview_slo_07",
+    "kind": "sql",
+    "category": "observability",
+    "title": "Materialized View for Hourly Metrics",
+    "body": "CREATE MATERIALIZED VIEW IF NOT EXISTS mv_hourly_usage_{{module}} AS\nSELECT date_trunc('hour', created_at) AS bucket_hr,\n       shard_key,\n       currency,\n       count(*) AS txn_count,\n       sum(amount_micros) AS total_micros\nFROM prod_billing_ledger\nWHERE created_at >= now() - interval '30 days'\nGROUP BY 1, 2, 3;\nCREATE UNIQUE INDEX IF NOT EXISTS idx_mv_hourly_{{module}} ON mv_hourly_usage_{{module}} (bucket_hr, shard_key, currency);"
+  },
+  {
+    "id": "sql_trigger_audit_08",
+    "kind": "sql",
+    "category": "db",
+    "title": "Audit Shadow Trigger Function",
+    "body": "CREATE OR REPLACE FUNCTION trg_fn_{{module}}_audit() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n    INSERT INTO audit_events (event_id, occurred_at, actor, action, target_resource, decision, trace_id, payload)\n    VALUES (gen_random_uuid(), now(), coalesce(current_setting('app.actor', true), '{{user}}'), TG_OP, TG_TABLE_NAME, 'allow', md5(now()::text), to_jsonb(NEW));\n    RETURN NEW;\nEND;\n$$;"
+  },
+  {
+    "id": "sql_migration_epochs_09",
+    "kind": "sql",
+    "category": "db",
+    "title": "Schema Migration Epoch Table",
+    "body": "CREATE TABLE IF NOT EXISTS migration_epochs (\n    epoch_id        SERIAL PRIMARY KEY,\n    revision        VARCHAR(16) NOT NULL UNIQUE,\n    module_name     VARCHAR(64) NOT NULL,\n    checksum_sha256 CHAR(64) NOT NULL,\n    applied_by      TEXT NOT NULL,\n    applied_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO migration_epochs (revision, module_name, checksum_sha256, applied_by)\nVALUES ('{{rev}}', '{{module}}', '9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a', '{{user}}')\nON CONFLICT (revision) DO NOTHING;"
+  },
+  {
+    "id": "sql_feature_flags_10",
+    "kind": "sql",
+    "category": "api",
+    "title": "Feature Flag Registry Table",
+    "body": "CREATE TABLE IF NOT EXISTS feature_flags (\n    flag_key        TEXT PRIMARY KEY,\n    enabled         BOOLEAN NOT NULL DEFAULT false,\n    rollout_pct     SMALLINT NOT NULL CHECK (rollout_pct BETWEEN 0 AND 100),\n    default_variant TEXT NOT NULL DEFAULT 'control',\n    owner_team      TEXT NOT NULL,\n    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO feature_flags (flag_key, enabled, rollout_pct, default_variant, owner_team)\nVALUES ('ff_{{module}}_v3_routing', true, 35, 'canary_v3', 'core-platform')\nON CONFLICT (flag_key) DO UPDATE SET rollout_pct = EXCLUDED.rollout_pct, updated_at = now();"
+  },
+  {
+    "id": "sql_sessions_table_11",
+    "kind": "sql",
+    "category": "auth",
+    "title": "Service Session Table",
+    "body": "CREATE TABLE IF NOT EXISTS service_sessions (\n    session_id      UUID PRIMARY KEY,\n    subject         TEXT NOT NULL,\n    auth_method     VARCHAR(32) NOT NULL,\n    ja4_fingerprint VARCHAR(64),\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),\n    last_seen_at    TIMESTAMPTZ NOT NULL DEFAULT now(),\n    expires_at      TIMESTAMPTZ NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_sessions_exp ON service_sessions (expires_at) WHERE expires_at > now();"
+  },
+  {
+    "id": "sql_roles_grants_12",
+    "kind": "sql",
+    "category": "iam",
+    "title": "Least-Privilege Role Grants",
+    "body": "-- Role provisioning for {{module}} on {{hostname}}\nDO $$ BEGIN\n    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{user}}') THEN\n        CREATE ROLE {{user}} LOGIN PASSWORD '{{password}}' NOSUPERUSER NOCREATEDB NOCREATEROLE;\n    END IF;\nEND $$;\nGRANT USAGE ON SCHEMA public TO {{user}};\nGRANT SELECT, INSERT, UPDATE ON prod_billing_ledger, vault_sync TO {{user}};\nREVOKE DELETE, TRUNCATE ON audit_events FROM PUBLIC;"
+  },
+  {
+    "id": "sql_explain_query_13",
+    "kind": "sql",
+    "category": "db",
+    "title": "Diagnostic EXPLAIN ANALYZE Block",
+    "body": "-- EXPLAIN (ANALYZE, BUFFERS) output for {{id}}\n-- Index Scan using idx_ledger_tenant_ts on prod_billing_ledger  (cost=0.43..148.72 rows=120 width=184) (actual time=0.084..3.412 rows=118 loops=1)\n--   Index Cond: ((shard_key = 'shard_02'::text) AND (created_at >= '2026-10-14 08:00:00+00'::timestamptz))\n--   Buffers: shared hit=492 read=4\n-- Planning Time: 0.412 ms\n-- Execution Time: 3.681 ms\nSELECT txn_id, amount_micros, sku FROM prod_billing_ledger WHERE shard_key = 'shard_02' ORDER BY created_at DESC LIMIT 120;"
+  },
+  {
+    "id": "sql_pg_settings_14",
+    "kind": "sql",
+    "category": "db",
+    "title": "Database Hardening Settings",
+    "body": "ALTER SYSTEM SET log_min_duration_statement = '500ms';\nALTER SYSTEM SET statement_timeout = '5s';\nALTER SYSTEM SET lock_timeout = '3s';\nALTER SYSTEM SET idle_in_transaction_session_timeout = '30s';\nALTER SYSTEM SET password_encryption = 'scram-sha-256';\nALTER SYSTEM SET ssl_min_protocol_version = 'TLSv1.3';\nSELECT pg_reload_conf();"
+  },
+  {
+    "id": "sql_replication_slot_15",
+    "kind": "sql",
+    "category": "storage",
+    "title": "Logical Replication Slot Inspection",
+    "body": "SELECT slot_name, plugin, slot_type, active, restart_lsn, confirmed_flush_lsn,\n       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal\nFROM pg_replication_slots\nORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC;\n-- Cluster: {{cluster}}, Checkpoint Ref: {{id}}"
+  },
+  {
+    "id": "sql_api_keys_16",
+    "kind": "sql",
+    "category": "secrets",
+    "title": "API Key Hash Registry",
+    "body": "CREATE TABLE IF NOT EXISTS api_key_registry (\n    key_prefix      CHAR(12) PRIMARY KEY,\n    key_sha256      BYTEA NOT NULL,\n    tenant_id       TEXT NOT NULL,\n    scopes          TEXT[] NOT NULL,\n    rate_limit_rps  INTEGER NOT NULL DEFAULT 120,\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),\n    expires_at      TIMESTAMPTZ\n);\nINSERT INTO api_key_registry (key_prefix, key_sha256, tenant_id, scopes, rate_limit_rps)\nVALUES ('nk_live_9f2a', decode('4a9b1e22d8c7f003','hex'), 'tenant_{{module}}', ARRAY['read:metrics','write:events'], 240)\nON CONFLICT (key_prefix) DO NOTHING;"
+  },
+  {
+    "id": "sql_compat_view_17",
+    "kind": "sql",
+    "category": "billing",
+    "title": "Rollback Compatibility View",
+    "body": "CREATE OR REPLACE VIEW v2_compat_ledger AS\nSELECT txn_id, account_id, shard_key, currency,\n       (amount_micros / 1000000.0)::numeric(18,6) AS amount_units,\n       sku, created_at\nFROM prod_billing_ledger\nWHERE created_at >= now() - interval '90 days';"
+  },
+  {
+    "id": "sql_outbox_queue_18",
+    "kind": "sql",
+    "category": "api",
+    "title": "Transactional Outbox Table",
+    "body": "CREATE TABLE IF NOT EXISTS outbox_events (\n    outbox_id       BIGSERIAL PRIMARY KEY,\n    aggregate_type  VARCHAR(64) NOT NULL,\n    aggregate_id    UUID NOT NULL,\n    topic           TEXT NOT NULL,\n    payload         JSONB NOT NULL,\n    dispatched_at   TIMESTAMPTZ,\n    retry_count     SMALLINT NOT NULL DEFAULT 0\n);\nCREATE INDEX IF NOT EXISTS idx_outbox_pending ON outbox_events (outbox_id) WHERE dispatched_at IS NULL;"
+  },
+  {
+    "id": "sql_canary_markers_19",
+    "kind": "sql",
+    "category": "secrets",
+    "title": "Canary Marker Table",
+    "body": "CREATE TABLE IF NOT EXISTS canary_markers (\n    marker_id       TEXT PRIMARY KEY,\n    origin_doc      TEXT NOT NULL,\n    token_hint      TEXT NOT NULL,\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO canary_markers (marker_id, origin_doc, token_hint)\nVALUES ('{{id}}', '{{ref_path}}', '{{canary}}')\nON CONFLICT (marker_id) DO NOTHING;"
+  },
+  {
+    "id": "sql_pagination_hdr_20",
+    "kind": "sql",
+    "category": "api",
+    "title": "Batch Query Cross-Reference",
+    "body": "-- Strona {{page}} z {{pages}} | next_ref={{ref_id}} | host={{hostname}}\nSELECT event_id, occurred_at, actor, action, decision\nFROM audit_events\nWHERE occurred_at >= '{{ts}}'::timestamptz - interval '6 hours'\nORDER BY occurred_at DESC, event_id DESC\nLIMIT 200 OFFSET 0;"
+  }
+]

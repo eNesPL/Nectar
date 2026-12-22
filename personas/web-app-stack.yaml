@@ -1,0 +1,37 @@
+name: web-app-stack
+description: Debian 12 application server stack exposing Nginx HTTP(S), SSH, MySQL, Redis, Elasticsearch, FTP, and SMTP.
+os_name: Debian GNU/Linux 12 (bookworm)
+uname: "Linux web-app-01 6.1.0-21-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.90-1 (2024-05-03) x86_64 GNU/Linux"
+ssh_server_version: "SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u3"
+nginx_version: "nginx/1.22.1"
+vfs_profile: linux
+hostname_prefixes:
+  - web-app
+  - app-srv
+  - edge-web
+  - portal-fe
+  - api-gw
+domains:
+  - corp.acme-web.net
+  - prod.appstack.internal
+  - srv.digitalcore.io
+  - edge.webcluster.org
+allowed_modules:
+  - http
+  - ssh
+  - mysql
+  - redis
+  - elasticsearch
+  - ftp
+  - smtp
+  - ui
+default_ports:
+  http: 8080
+  https: 8443
+  ssh: 2222
+  mysql: 3306
+  redis: 6379
+  elasticsearch: 9200
+  ftp: 2121
+  smtp: 2525
+  ui: 9090

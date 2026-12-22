@@ -1,0 +1,142 @@
+[
+  {
+    "id": "json_openapi_path_01",
+    "kind": "json",
+    "category": "api",
+    "title": "OpenAPI Path Spec",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"openapi_operation\",\"path\":\"/v3/{{module}}/tokens/introspect\",\"method\":\"POST\",\"operationId\":\"introspectTokenV3\",\"security\":[{\"spiffeMtls\":[]},{\"bearerJwt\":[\"iam:read:claims\"]}],\"parameters\":[{\"name\":\"x-request-id\",\"in\":\"header\",\"required\":true,\"schema\":{\"type\":\"string\",\"format\":\"uuid\"}}],\"responses\":{\"200\":{\"description\":\"verified\",\"content\":{\"application/json\":{\"schema\":{\"properties\":{\"active\":{\"type\":\"boolean\"},\"sub\":{\"type\":\"string\"},\"exp\":{\"type\":\"integer\"},\"tenant_shard\":{\"type\":\"string\"}}}}}},\"403\":{\"description\":\"policy_deny\",\"ref\":\"{{ref_id}}\"}}}"
+  },
+  {
+    "id": "json_k8s_pod_status_02",
+    "kind": "json",
+    "category": "k8s",
+    "title": "Kubernetes Pod Status",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"k8s_pod_status\",\"namespace\":\"prod-{{module}}\",\"pod\":\"{{module}}-api-7d9c4b8f6-xk2pq\",\"node\":\"{{hostname}}\",\"hostIP\":\"{{ip}}\",\"phase\":\"Running\",\"qosClass\":\"Guaranteed\",\"containerStatuses\":[{\"name\":\"app\",\"image\":\"registry.internal.local/{{module}}:v{{rev}}.14\",\"imageID\":\"sha256:9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a\",\"ready\":true,\"restartCount\":0,\"resources\":{\"requests\":{\"cpu\":\"500m\",\"memory\":\"1Gi\"},\"limits\":{\"cpu\":\"2\",\"memory\":\"3Gi\"}}}]}"
+  },
+  {
+    "id": "json_prom_alert_03",
+    "kind": "json",
+    "category": "observability",
+    "title": "Prometheus Alert Group",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"prometheus_alert\",\"alertname\":\"HighLatencyP99_{{module}}\",\"state\":\"firing\",\"labels\":{\"severity\":\"warning\",\"cluster\":\"{{cluster}}\",\"service\":\"{{module}}-gw\",\"pod\":\"{{module}}-gw-04\"},\"annotations\":{\"summary\":\"p99 latency exceeded 450ms for 5m\",\"runbook\":\"{{ref_path}}\",\"dashboard_uid\":\"ntc-gw-09a2\"},\"activeAt\":\"{{ts}}\",\"value\":\"0.6142\"}"
+  },
+  {
+    "id": "json_vault_meta_04",
+    "kind": "json",
+    "category": "secrets",
+    "title": "Vault KV v2 Metadata",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"vault_kv_metadata\",\"mount\":\"secret/metadata/prod/{{module}}\",\"cas_required\":true,\"current_version\":18,\"max_versions\":10,\"delete_version_after\":\"720h0m0s\",\"created_time\":\"{{ts}}\",\"custom_metadata\":{\"owner\":\"platform-iam\",\"rotation_policy\":\"auto_30d\",\"ticket\":\"SEC-4419\"},\"versions\":{\"17\":{\"destroyed\":false,\"deletion_time\":\"\"},\"18\":{\"destroyed\":false,\"checksum\":\"0x8f2c1a99\"}}}"
+  },
+  {
+    "id": "json_iam_policy_05",
+    "kind": "json",
+    "category": "iam",
+    "title": "IAM Policy Document",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"iam_policy\",\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowReadShards\",\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:ListBucket\"],\"Resource\":[\"arn:aws:s3:::wal-archive-{{cluster}}/*\"],\"Condition\":{\"IpAddress\":{\"aws:SourceIp\":\"10.42.0.0/16\"}}},{\"Sid\":\"DenyUnencryptedPut\",\"Effect\":\"Deny\",\"Action\":[\"s3:PutObject\"],\"Resource\":[\"*\"],\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}"
+  },
+  {
+    "id": "json_pg_explain_06",
+    "kind": "json",
+    "category": "db",
+    "title": "PostgreSQL EXPLAIN JSON",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"pg_explain\",\"Plan\":{\"Node Type\":\"Index Scan\",\"Index Name\":\"idx_ledger_tenant_ts\",\"Relation Name\":\"prod_billing_ledger\",\"Alias\":\"l\",\"Startup Cost\":0.43,\"Total Cost\":148.72,\"Plan Rows\":120,\"Plan Width\":184,\"Actual Startup Time\":0.084,\"Actual Total Time\":3.412,\"Actual Rows\":118,\"Shared Hit Blocks\":492,\"Shared Read Blocks\":4},\"Planning Time\":0.41,\"Execution Time\":3.68}"
+  },
+  {
+    "id": "json_audit_event_07",
+    "kind": "json",
+    "category": "auth",
+    "title": "Structured Audit Event",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"audit_event\",\"event_id\":\"{{uuid}}\",\"timestamp\":\"{{ts}}\",\"actor\":{\"principal\":\"{{user}}\",\"auth_method\":\"mtls_spiffe\",\"source_ip\":\"{{ip}}\",\"asn\":14061},\"action\":\"secrets.lease.read\",\"target\":\"kv://prod/{{module}}/runtime\",\"decision\":\"allow\",\"policy_rev\":\"{{rev}}\",\"trace_id\":\"4bf92f3577b34da6a3ce929d0e0e4736\",\"span_id\":\"00f067aa0ba902b7\"}"
+  },
+  {
+    "id": "json_service_catalog_08",
+    "kind": "json",
+    "category": "api",
+    "title": "Service Catalog Entry",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"service_catalog\",\"name\":\"{{module}}-core\",\"tier\":\"tier-0\",\"language\":\"go1.27\",\"repo\":\"git://internal.local/platform/{{module}}\",\"owner\":\"team-core-infra\",\"endpoints\":{\"grpc\":\"{{module}}.svc.internal.local:9443\",\"metrics\":\"http://{{ip}}:9090/metrics\"},\"slos\":{\"availability\":0.9995,\"p99_ms\":220},\"depends_on\":[\"pg-shard-router\",\"redis-cluster\",\"vault-active\"]}"
+  },
+  {
+    "id": "json_billing_row_09",
+    "kind": "json",
+    "category": "billing",
+    "title": "Billing Ledger Entry",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"ledger_entry\",\"txn_id\":\"txn_{{uuid}}\",\"account_id\":\"acct_8a4f2c91\",\"shard\":\"shard_02\",\"currency\":\"USD\",\"amount_micros\":482900000,\"sku\":\"compute.gpu.h100.sec\",\"meter_window\":\"{{ts}}\",\"idempotency_key\":\"idem_0x9f2a44c1\",\"reconciled\":true,\"checksum\":\"sha256:4a9b1e22d8c7f003\"}"
+  },
+  {
+    "id": "json_envoy_cluster_10",
+    "kind": "json",
+    "category": "network",
+    "title": "Envoy Cluster Config",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"envoy_cluster\",\"name\":\"upstream_{{module}}_grpc\",\"connect_timeout\":\"0.25s\",\"lb_policy\":\"ROUND_ROBIN\",\"http2_protocol_options\":{\"max_concurrent_streams\":256},\"circuit_breakers\":{\"thresholds\":[{\"max_connections\":1024,\"max_pending_requests\":512,\"max_retries\":3}]},\"outlier_detection\":{\"consecutive_5xx\":5,\"interval\":\"10s\",\"base_ejection_time\":\"30s\"}}"
+  },
+  {
+    "id": "json_tf_resource_11",
+    "kind": "json",
+    "category": "storage",
+    "title": "Terraform State Resource",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"tf_resource\",\"mode\":\"managed\",\"resource_type\":\"aws_rds_cluster_instance\",\"name\":\"{{module}}_ro_02\",\"provider\":\"registry.terraform.io/hashicorp/aws\",\"attributes\":{\"engine\":\"aurora-postgresql\",\"engine_version\":\"16.4\",\"instance_class\":\"db.r7g.2xlarge\",\"storage_encrypted\":true,\"kms_key_id\":\"arn:aws:kms:us-east-2:123456789012:key/{{uuid}}\",\"publicly_accessible\":false}}"
+  },
+  {
+    "id": "json_graphql_type_12",
+    "kind": "json",
+    "category": "api",
+    "title": "GraphQL Introspection Type",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"graphql_schema_type\",\"kind\":\"OBJECT\",\"name\":\"ClusterSecretLease\",\"fields\":[{\"name\":\"leaseId\",\"type\":{\"kind\":\"NON_NULL\",\"ofType\":{\"name\":\"ID\"}}},{\"name\":\"path\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"String\"}},{\"name\":\"ttlSeconds\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"Int\"}},{\"name\":\"renewable\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"Boolean\"}},{\"name\":\"issuedAt\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"DateTime\"}}]}"
+  },
+  {
+    "id": "json_tls_cert_info_13",
+    "kind": "json",
+    "category": "tls",
+    "title": "X.509 Certificate Metadata",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"tls_cert\",\"subject\":\"CN={{hostname}},O=Internal Infra,C=US\",\"issuer\":\"CN=Internal Mesh CA v4\",\"serial\":\"4F92A1C07703E81B\",\"san_dns\":[\"{{hostname}}\",\"{{module}}.svc.internal.local\"],\"not_before\":\"2026-06-01T00:00:00Z\",\"not_after\":\"2027-06-01T00:00:00Z\",\"key_alg\":\"ECDSA-P256\",\"spki_sha256\":\"a7c2e9f1b408d3316e5a7c9f0123b456d789e0a1b2c3d4e5f60718293a4b5c6d\"}"
+  },
+  {
+    "id": "json_redis_info_14",
+    "kind": "json",
+    "category": "db",
+    "title": "Redis Telemetry Snapshot",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"redis_info\",\"cluster\":\"{{cluster}}\",\"role\":\"master\",\"redis_version\":\"7.4.1\",\"connected_clients\":184,\"used_memory_bytes\":4294967296,\"maxmemory_bytes\":8589934592,\"maxmemory_policy\":\"allkeys-lfu\",\"keyspace_hits\":98124402,\"keyspace_misses\":1240998,\"instantaneous_ops_per_sec\":14820,\"rdb_last_bgsave_status\":\"ok\"}"
+  },
+  {
+    "id": "json_mcp_tool_def_15",
+    "kind": "json",
+    "category": "api",
+    "title": "MCP Tool Schema Fragment",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"mcp_tool\",\"name\":\"fetch_{{module}}_diagnostics\",\"description\":\"Returns paginated diagnostic ledger and cross-reference keys\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"resource_id\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"include_audit\":{\"type\":\"boolean\",\"default\":true}},\"required\":[\"resource_id\"]},\"next_ref\":\"{{ref_path}}\"}"
+  },
+  {
+    "id": "json_dns_health_16",
+    "kind": "json",
+    "category": "network",
+    "title": "CoreDNS Health Record",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"dns_health\",\"zone\":\"internal.local\",\"resolver\":\"{{ip}}\",\"qps\":4820,\"cache_hit_ratio\":0.942,\"nxdomain_ratio\":0.011,\"p99_ms\":2.8,\"upstream_servers\":[\"10.42.0.2:53\",\"10.42.0.3:53\"],\"serial\":2026101409,\"ts\":\"{{ts}}\"}"
+  },
+  {
+    "id": "json_llm_model_card_17",
+    "kind": "json",
+    "category": "k8s",
+    "title": "Model Serving Deployment Spec",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"model_card\",\"model_id\":\"deepseek-r1:70b\",\"engine\":\"vllm-0.7.2\",\"quantization\":\"awq-int4\",\"tensor_parallel\":4,\"max_model_len\":32768,\"gpu_memory_utilization\":0.92,\"queue_depth\":7,\"tokens_per_sec_avg\":68.4,\"node\":\"{{hostname}}\"}"
+  },
+  {
+    "id": "json_backup_manifest_18",
+    "kind": "json",
+    "category": "storage",
+    "title": "Snapshot Archive Manifest",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"backup_manifest\",\"snapshot_id\":\"snap_{{uuid}}\",\"created_at\":\"{{ts}}\",\"source\":\"pg-shard-01\",\"wal_lsn\":\"1A/F4209800\",\"bytes_compressed\":1892440120,\"chunks\":148,\"kms_alias\":\"alias/prod-backup-key\",\"verify_sha256\":\"c4d5e6f7a8b90123456789abcdef0123456789abcdef0123456789abcdef0123\"}"
+  },
+  {
+    "id": "json_feature_flag_19",
+    "kind": "json",
+    "category": "api",
+    "title": "Feature Flag Rule",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"feature_flag\",\"key\":\"ff_{{module}}_v3_routing\",\"enabled\":true,\"default_variant\":\"control\",\"rules\":[{\"priority\":1,\"match\":{\"cluster\":\"{{cluster}}\"},\"rollout_pct\":35,\"variant\":\"canary_v3\"}],\"updated_by\":\"{{user}}\",\"updated_at\":\"{{ts}}\"}"
+  },
+  {
+    "id": "json_sec_finding_20",
+    "kind": "json",
+    "category": "iam",
+    "title": "Security Posture Finding",
+    "body": "{\"block_id\":\"{{id}}\",\"type\":\"security_finding\",\"finding_id\":\"FND-{{rev}}-8821\",\"severity\":\"MEDIUM\",\"rule\":\"CIS-K8S-5.2.6\",\"resource\":\"Deployment/prod-{{module}}/{{module}}-worker\",\"detail\":\"allowPrivilegeEscalation not explicitly set to false\",\"remediation_ref\":\"{{ref_path}}\",\"status\":\"OPEN\",\"detected_at\":\"{{ts}}\"}"
+  }
+]

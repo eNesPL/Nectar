@@ -1,0 +1,2169 @@
+{
+  "version": 1,
+  "tokenizer": "o200k_base",
+  "estimated": true,
+  "claude_ratio": 1.1,
+  "sp_ratio": 1.15,
+  "blocks": [
+    {
+      "id": "cfg_chrony_17",
+      "kind": "config",
+      "category": "config",
+      "title": "Chrony NTP Configuration",
+      "body": "# {{id}} - /etc/chrony/chrony.conf\npool time.internal.local iburst maxsources 4\ndriftfile /var/lib/chrony/drift\nmakestep 1.0 3\nrtcsync\nlogdir /var/log/chrony\nmaxupdateskew 100.0\nallow 10.42.0.0/16\nlocal stratum 10",
+      "tokens": {
+        "o200k": 87,
+        "claude": 95,
+        "sp": 100
+      }
+    },
+    {
+      "id": "cfg_coredns_10",
+      "kind": "config",
+      "category": "network",
+      "title": "CoreDNS Corefile Block",
+      "body": "internal.local:53 {\n    errors\n    health :8080\n    ready :8181\n    log\n    prometheus :9153\n    cache 30\n    loop\n    reload\n    loadbalance\n    file /etc/coredns/zones/internal.local.db internal.local\n    forward . 10.42.0.2 10.42.0.3 {\n        max_concurrent 1000\n    }\n}",
+      "tokens": {
+        "o200k": 91,
+        "claude": 100,
+        "sp": 104
+      }
+    },
+    {
+      "id": "cfg_docker_daemon_13",
+      "kind": "config",
+      "category": "k8s",
+      "title": "Docker Daemon Hardened JSON",
+      "body": "{\n  \"icc\": false,\n  \"no-new-privileges\": true,\n  \"live-restore\": true,\n  \"userland-proxy\": false,\n  \"log-driver\": \"json-file\",\n  \"log-opts\": { \"max-size\": \"25m\", \"max-file\": \"4\" },\n  \"default-ulimits\": { \"nofile\": { \"Name\": \"nofile\", \"Soft\": 65536, \"Hard\": 65536 } },\n  \"metrics-addr\": \"127.0.0.1:9323\"\n}",
+      "tokens": {
+        "o200k": 119,
+        "claude": 130,
+        "sp": 136
+      }
+    },
+    {
+      "id": "cfg_env_app_12",
+      "kind": "config",
+      "category": "secrets",
+      "title": "Service Environment File (.env)",
+      "body": "# {{id}} - runtime environment (managed by vault-agent)\nAPP_NAME={{module}}-core\nAPP_ENV=production\nCLUSTER_ID={{cluster}}\nHOST_NODE={{hostname}}\nDB_HOST=pg-rw.data.internal.local\nDB_PORT=5432\nDB_USER={{user}}\nDB_PASSWORD={{password}}\nREDIS_URL=rediss://10.42.18.22:6379/0\nVAULT_ADDR=https://vault.sec.internal.local:8200\nCANARY_TOKEN={{canary}}\nOTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317",
+      "tokens": {
+        "o200k": 118,
+        "claude": 129,
+        "sp": 135
+      }
+    },
+    {
+      "id": "cfg_fail2ban_16",
+      "kind": "config",
+      "category": "auth",
+      "title": "Fail2ban Jail Configuration",
+      "body": "[sshd]\nenabled = true\nport = ssh\nfilter = sshd\nbackend = systemd\nmaxretry = 5\nfindtime = 600\nbantime = 3600\nignoreip = 127.0.0.1/8 10.42.0.0/16\n\n[nginx-trap]\nenabled = true\nport = http,https\nfilter = nginx-labyrinth\nmaxretry = 3\nfindtime = 120\nbantime = 86400",
+      "tokens": {
+        "o200k": 108,
+        "claude": 118,
+        "sp": 124
+      }
+    },
+    {
+      "id": "cfg_haproxy_08",
+      "kind": "config",
+      "category": "network",
+      "title": "HAProxy Frontend/Backend Config",
+      "body": "frontend fe_tls\n    bind *:443 ssl crt /etc/ssl/private/mesh.pem alpn h2,http/1.1\n    mode http\n    timeout client 30s\n    acl is_{{module}} path_beg /v3/{{module}}\n    use_backend be_{{module}} if is_{{module}}\n    default_backend be_labyrinth\n\nbackend be_{{module}}\n    mode http\n    balance roundrobin\n    option httpchk GET /healthz\n    server srv01 10.42.18.11:9443 check ssl verify required ca-file /etc/ssl/mesh/ca.pem\n    server srv02 10.42.18.12:9443 check ssl verify required ca-file /etc/ssl/mesh/ca.pem",
+      "tokens": {
+        "o200k": 163,
+        "claude": 179,
+        "sp": 187
+      }
+    },
+    {
+      "id": "cfg_keepalived_20",
+      "kind": "config",
+      "category": "network",
+      "title": "Keepalived VRRP Configuration",
+      "body": "vrrp_instance VI_{{module}} {\n    state MASTER\n    interface eth0\n    virtual_router_id 51\n    priority 120\n    advert_int 1\n    authentication {\n        auth_type PASS\n        auth_pass vrrp_0x9f2a\n    }\n    virtual_ipaddress {\n        10.42.18.250/24 dev eth0\n    }\n}",
+      "tokens": {
+        "o200k": 84,
+        "claude": 92,
+        "sp": 96
+      }
+    },
+    {
+      "id": "cfg_logrotate_18",
+      "kind": "config",
+      "category": "storage",
+      "title": "logrotate Policy Block",
+      "body": "/var/log/{{module}}/*.log {\n    daily\n    rotate 14\n    maxsize 200M\n    missingok\n    notifempty\n    compress\n    delaycompress\n    sharedscripts\n    postrotate\n        systemctl reload {{module}}-agent.service \u003e/dev/null 2\u003e\u00261 || true\n    endscript\n}",
+      "tokens": {
+        "o200k": 72,
+        "claude": 79,
+        "sp": 82
+      }
+    },
+    {
+      "id": "cfg_mysql_cnf_11",
+      "kind": "config",
+      "category": "db",
+      "title": "MySQL InnoDB Server Config",
+      "body": "[mysqld]\n# {{id}} ({{hostname}})\nbind-address = {{ip}}\nport = 3306\ninnodb_buffer_pool_size = 12G\ninnodb_log_file_size = 2G\ninnodb_flush_log_at_trx_commit = 1\ninnodb_flush_method = O_DIRECT\nmax_connections = 400\nserver-id = 42\nlog_bin = mysql-bin\nbinlog_format = ROW\nskip_name_resolve = ON\nrequire_secure_transport = ON",
+      "tokens": {
+        "o200k": 101,
+        "claude": 111,
+        "sp": 116
+      }
+    },
+    {
+      "id": "cfg_nftables_09",
+      "kind": "config",
+      "category": "network",
+      "title": "nftables Firewall Ruleset",
+      "body": "# {{id}} - /etc/nftables.conf\ntable inet filter {\n    chain input {\n        type filter hook input priority 0; policy drop;\n        iif \"lo\" accept\n        ct state established,related accept\n        tcp dport { 22, 80, 443 } ct state new limit rate 60/minute accept\n        ip saddr 10.42.0.0/16 tcp dport { 5432, 6379, 9090 } accept\n    }\n    chain output {\n        type filter hook output priority 0; policy drop;\n        oif \"lo\" accept\n        ct state established,related accept\n    }\n}",
+      "tokens": {
+        "o200k": 142,
+        "claude": 156,
+        "sp": 163
+      }
+    },
+    {
+      "id": "cfg_nginx_server_01",
+      "kind": "config",
+      "category": "network",
+      "title": "Nginx Reverse Proxy Server Block",
+      "body": "upstream {{module}}_backend {\n    least_conn;\n    server 10.42.18.11:9443 max_fails=3 fail_timeout=15s;\n    server 10.42.18.12:9443 max_fails=3 fail_timeout=15s;\n    keepalive 64;\n}\nserver {\n    listen 443 ssl http2;\n    server_name {{hostname}};\n    ssl_protocols TLSv1.3;\n    ssl_prefer_server_ciphers off;\n    add_header X-Robots-Tag \"noindex, nofollow, noarchive\" always;\n    location /v3/{{module}}/ {\n        proxy_pass http://{{module}}_backend;\n        proxy_set_header X-Request-ID $request_id;\n        proxy_read_timeout 30s;\n    }\n}",
+      "tokens": {
+        "o200k": 167,
+        "claude": 183,
+        "sp": 192
+      }
+    },
+    {
+      "id": "cfg_pam_limits_19",
+      "kind": "config",
+      "category": "config",
+      "title": "PAM limits.conf Entries",
+      "body": "# {{id}} - /etc/security/limits.d/90-{{module}}.conf\n{{user}}   soft    nofile   65536\n{{user}}   hard    nofile   131072\n{{user}}   soft    nproc    4096\n{{user}}   hard    nproc    8192\n{{user}}   soft    memlock  unlimited\n{{user}}   hard    memlock  unlimited\n*          hard    core     0",
+      "tokens": {
+        "o200k": 102,
+        "claude": 112,
+        "sp": 117
+      }
+    },
+    {
+      "id": "cfg_pg_hba_03",
+      "kind": "config",
+      "category": "db",
+      "title": "PostgreSQL pg_hba.conf Rules",
+      "body": "# TYPE  DATABASE        USER            ADDRESS                 METHOD\nlocal   all             postgres                                peer\nhostssl prod_billing    {{user}}        10.42.0.0/16            scram-sha-256\nhostssl prod_billing    svc_backup_wal  10.48.12.0/24           cert clientcert=verify-full\nhostssl replication     repl_svc        10.42.19.0/24           scram-sha-256\nhost    all             all             0.0.0.0/0               reject",
+      "tokens": {
+        "o200k": 120,
+        "claude": 132,
+        "sp": 138
+      }
+    },
+    {
+      "id": "cfg_pgbouncer_14",
+      "kind": "config",
+      "category": "db",
+      "title": "PgBouncer Pool Configuration",
+      "body": "[databases]\nprod_billing = host=10.42.18.10 port=5432 dbname=prod_billing\nauth_ledger  = host=10.42.18.10 port=5432 dbname=auth_ledger\n\n[pgbouncer]\nlisten_addr = {{ip}}\nlisten_port = 6432\nauth_type = scram-sha-256\npool_mode = transaction\nmax_client_conn = 1200\ndefault_pool_size = 60\nreserve_pool_size = 15\nserver_idle_timeout = 300\nignore_startup_parameters = extra_float_digits",
+      "tokens": {
+        "o200k": 123,
+        "claude": 135,
+        "sp": 141
+      }
+    },
+    {
+      "id": "cfg_postgres_conf_02",
+      "kind": "config",
+      "category": "db",
+      "title": "PostgreSQL Tuning Parameters",
+      "body": "# {{id}} - postgresql.conf fragment ({{cluster}})\nlisten_addresses = '10.42.18.10'\nmax_connections = 300\nshared_buffers = 8GB\neffective_cache_size = 24GB\nwork_mem = 16MB\nmaintenance_work_mem = 1GB\nwal_level = replica\nmax_wal_size = 8GB\nmin_wal_size = 2GB\ncheckpoint_completion_target = 0.9\nlog_min_duration_statement = 500\nssl = on\nssl_min_protocol_version = 'TLSv1.3'\npassword_encryption = 'scram-sha-256'",
+      "tokens": {
+        "o200k": 129,
+        "claude": 141,
+        "sp": 148
+      }
+    },
+    {
+      "id": "cfg_redis_conf_04",
+      "kind": "config",
+      "category": "db",
+      "title": "Redis Hardened Configuration",
+      "body": "# {{id}} - redis.conf\nbind 127.0.0.1 {{ip}}\nport 6379\nprotected-mode yes\nmaxmemory 8gb\nmaxmemory-policy allkeys-lfu\nappendonly yes\nappendfsync everysec\nrename-command FLUSHALL \"\"\nrename-command CONFIG \"_CONFIG_{{rev}}_RESTRICTED\"\nrename-command MODULE \"\"\nrequirepass {{password}}\naclfile /etc/redis/users.acl",
+      "tokens": {
+        "o200k": 91,
+        "claude": 100,
+        "sp": 104
+      }
+    },
+    {
+      "id": "cfg_rsyslog_15",
+      "kind": "config",
+      "category": "observability",
+      "title": "rsyslog Forwarding Rule",
+      "body": "# {{id}} - /etc/rsyslog.d/50-siem.conf\nmodule(load=\"imuxsock\")\nmodule(load=\"imjournal\" StateFile=\"imjournal.state\")\n$ActionQueueFileName siem_fwd\n$ActionQueueMaxDiskSpace 1g\n$ActionQueueSaveOnShutdown on\n$ActionQueueType LinkedList\n$ActionResumeRetryCount -1\n*.* action(type=\"omfwd\" target=\"10.42.99.10\" port=\"6514\" protocol=\"tcp\" StreamDriver=\"gtls\" StreamDriverMode=\"1\")",
+      "tokens": {
+        "o200k": 121,
+        "claude": 133,
+        "sp": 139
+      }
+    },
+    {
+      "id": "cfg_sshd_05",
+      "kind": "config",
+      "category": "auth",
+      "title": "OpenSSH Daemon Hardening",
+      "body": "# {{id}} - /etc/ssh/sshd_config.d/10-hardening.conf\nPort 22\nProtocol 2\nPermitRootLogin prohibit-password\nPasswordAuthentication no\nPubkeyAuthentication yes\nAuthenticationMethods publickey\nMaxAuthTries 4\nLoginGraceTime 30\nAllowUsers {{user}} sre_oncall\nKexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512\nCiphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com\nClientAliveInterval 300\nClientAliveCountMax 2",
+      "tokens": {
+        "o200k": 125,
+        "claude": 137,
+        "sp": 143
+      }
+    },
+    {
+      "id": "cfg_sysctl_07",
+      "kind": "config",
+      "category": "network",
+      "title": "Linux Kernel sysctl Tuning",
+      "body": "# {{id}} - /etc/sysctl.d/99-prod-net.conf\nnet.core.somaxconn = 8192\nnet.core.netdev_max_backlog = 16384\nnet.ipv4.tcp_syncookies = 1\nnet.ipv4.tcp_max_syn_backlog = 8192\nnet.ipv4.tcp_tw_reuse = 1\nnet.ipv4.tcp_fin_timeout = 15\nnet.ipv4.ip_local_port_range = 16384 65535\nnet.ipv4.conf.all.rp_filter = 1\nkernel.kptr_restrict = 2\nkernel.dmesg_restrict = 1\nvm.swappiness = 10",
+      "tokens": {
+        "o200k": 145,
+        "claude": 159,
+        "sp": 166
+      }
+    },
+    {
+      "id": "cfg_systemd_06",
+      "kind": "config",
+      "category": "config",
+      "title": "systemd Hardened Service Unit",
+      "body": "[Unit]\nDescription={{module}} core daemon (rev {{rev}})\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=notify\nUser={{user}}\nGroup={{user}}\nExecStart=/usr/local/bin/{{module}}-core --config /etc/{{module}}/config.yaml\nRestart=on-failure\nRestartSec=5s\nNoNewPrivileges=true\nProtectSystem=strict\nProtectHome=true\nPrivateTmp=true\nReadWritePaths=/var/lib/{{module}}\nMemoryMax=384M\nTasksMax=256\n\n[Install]\nWantedBy=multi-user.target",
+      "tokens": {
+        "o200k": 123,
+        "claude": 135,
+        "sp": 141
+      }
+    },
+    {
+      "id": "html_api_catalog_03",
+      "kind": "html",
+      "category": "api",
+      "title": "Internal gRPC \u0026 REST Endpoint Catalog",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eInternal Control-Plane Endpoints\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003emethod\u003c/th\u003e\u003cth\u003eroute\u003c/th\u003e\u003cth\u003eauth_scope\u003c/th\u003e\u003cth\u003erate_limit\u003c/th\u003e\u003cth\u003etimeout_ms\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003ePOST\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e/v3/{{module}}/tokens/introspect\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eiam:read:claims\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e2400/s\u003c/td\u003e\u003ctd\u003e250\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003eGET\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e/v3/{{module}}/ledger/checkpoints\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eledger:audit:ro\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e600/s\u003c/td\u003e\u003ctd\u003e800\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003ePUT\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e/v3/{{module}}/policies/binding\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003erbac:write:prod\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e120/s\u003c/td\u003e\u003ctd\u003e1500\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003ePOST\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e/v3/{{module}}/vault/lease/renew\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003evault:lease:ext\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e900/s\u003c/td\u003e\u003ctd\u003e400\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003eDELETE\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e/v3/{{module}}/sessions/revoke\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003esecops:kill\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e450/s\u003c/td\u003e\u003ctd\u003e300\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003cp\u003eAudit trace ID: \u003ccode\u003e{{uuid}}\u003c/code\u003e | Node: \u003ccode\u003e{{hostname}}\u003c/code\u003e.\u003c/p\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 376,
+        "claude": 413,
+        "sp": 432
+      }
+    },
+    {
+      "id": "html_audit_controls_19",
+      "kind": "html",
+      "category": "iam",
+      "title": "SOC2 / ISO27001 Control Evidence Map",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eCompliance Control Mapping — Rev {{rev}}\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003econtrol_id\u003c/th\u003e\u003cth\u003eowner_team\u003c/th\u003e\u003cth\u003eevidence_source\u003c/th\u003e\u003cth\u003estatus\u003c/th\u003e\u003cth\u003elast_verified\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eCC6.1-LOGICAL\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eiam-eng\u003c/td\u003e\u003ctd\u003e\u003ccode\u003evault_audit_jsonl\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ePASS\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e2026-10-01\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eCC6.7-TRANSIT\u003c/code\u003e\u003c/td\u003e\u003ctd\u003enet-sec\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eenvoy_tls_probe\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ePASS\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e2026-10-05\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eCC7.2-ANOMALY\u003c/code\u003e\u003c/td\u003e\u003ctd\u003esecops\u003c/td\u003e\u003ctd\u003e\u003ccode\u003esiem_rule_pack_v9\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ePASS\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e2026-10-10\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eCC8.1-CHANGE\u003c/code\u003e\u003c/td\u003e\u003ctd\u003erel-eng\u003c/td\u003e\u003ctd\u003e\u003ccode\u003egitops_signed_tags\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ePASS\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e2026-10-12\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 321,
+        "claude": 353,
+        "sp": 369
+      }
+    },
+    {
+      "id": "html_backup_policy_16",
+      "kind": "html",
+      "category": "storage",
+      "title": "Snapshot Retention \u0026 Restore SLA",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eBackup Matrix — {{cluster}}\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003easset\u003c/th\u003e\u003cth\u003eschedule\u003c/th\u003e\u003cth\u003erpo\u003c/th\u003e\u003cth\u003erto\u003c/th\u003e\u003cth\u003eencryption\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003epg_primary_wal\u003c/code\u003e\u003c/td\u003e\u003ctd\u003econtinuous+15m\u003c/td\u003e\u003ctd\u003e60s\u003c/td\u003e\u003ctd\u003e18m\u003c/td\u003e\u003ctd\u003eAES-256-GCM/KMS\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eetcd_raft_snap\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e0 */1 * * *\u003c/td\u003e\u003ctd\u003e1h\u003c/td\u003e\u003ctd\u003e10m\u003c/td\u003e\u003ctd\u003eage-x25519\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003evault_raft_snap\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e0 */2 * * *\u003c/td\u003e\u003ctd\u003e2h\u003c/td\u003e\u003ctd\u003e12m\u003c/td\u003e\u003ctd\u003eshamir-3-of-5\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eredis_rdb_aof\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eeverysec/15m\u003c/td\u003e\u003ctd\u003e1s\u003c/td\u003e\u003ctd\u003e5m\u003c/td\u003e\u003ctd\u003eSSE-KMS\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 275,
+        "claude": 302,
+        "sp": 316
+      }
+    },
+    {
+      "id": "html_db_shards_07",
+      "kind": "html",
+      "category": "db",
+      "title": "PostgreSQL Shard Topology",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eLogical Shard Map — \u003ccode\u003eprod_billing_ledger\u003c/code\u003e\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003eshard_id\u003c/th\u003e\u003cth\u003ehash_range\u003c/th\u003e\u003cth\u003eprimary_az\u003c/th\u003e\u003cth\u003ereplica_lag_ms\u003c/th\u003e\u003cth\u003epgbouncer_pool\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eshard_00\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0x0000..0x3fff\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eus-east-2a\u003c/td\u003e\u003ctd\u003e4.2\u003c/td\u003e\u003ctd\u003etxn:180/250\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eshard_01\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0x4000..0x7fff\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eus-east-2b\u003c/td\u003e\u003ctd\u003e6.8\u003c/td\u003e\u003ctd\u003etxn:195/250\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eshard_02\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0x8000..0xbfff\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eus-east-2c\u003c/td\u003e\u003ctd\u003e3.1\u003c/td\u003e\u003ctd\u003etxn:164/250\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eshard_03\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0xc000..0xffff\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eus-east-2a\u003c/td\u003e\u003ctd\u003e11.5\u003c/td\u003e\u003ctd\u003etxn:210/250\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003cp\u003eWAL archive bucket: \u003ccode\u003es3://wal-archive-{{cluster}}/pg16/\u003c/code\u003e. See failover checklist \u003ca href=\"{{ref_path}}\" rel=\"nofollow\"\u003e{{ref_id}}\u003c/a\u003e.\u003c/p\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 384,
+        "claude": 422,
+        "sp": 441
+      }
+    },
+    {
+      "id": "html_dependency_graph_18",
+      "kind": "html",
+      "category": "api",
+      "title": "Upstream Dependency Health",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eService Dependency Graph — \u003ccode\u003e{{module}}\u003c/code\u003e\u003c/h2\u003e\u003cpre\u003e\u003ccode\u003eedge-envoy (h2/tls1.3) -\u0026gt; {{module}}-gateway:9443\n  |-\u0026gt; identity-broker:8443   [timeout=250ms, retry=1, cb=closed]\n  |-\u0026gt; policy-opa:8181        [timeout=80ms,  cache=ttl:15s]\n  |-\u0026gt; pg-shard-router:6432   [pool=txn:200,  sslmode=verify-full]\n  |-\u0026gt; redis-cluster:6379     [resp3,         read_from=replica]\n  `- \u0026gt; otel-collector:4317   [grpc,          batch=512]\u003c/code\u003e\u003c/pre\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 182,
+        "claude": 200,
+        "sp": 209
+      }
+    },
+    {
+      "id": "html_dns_records_15",
+      "kind": "html",
+      "category": "network",
+      "title": "Internal Service Discovery Records",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eSplit-Horizon DNS Zone \u003ccode\u003einternal.local\u003c/code\u003e\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003err_name\u003c/th\u003e\u003cth\u003etype\u003c/th\u003e\u003cth\u003ettl\u003c/th\u003e\u003cth\u003etarget\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e{{module}}.svc.internal.local\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eA\u003c/td\u003e\u003ctd\u003e30\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e{{ip}}\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e_grpc._tcp.{{module}}.internal.local\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eSRV\u003c/td\u003e\u003ctd\u003e60\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e10 50 9443 {{hostname}}\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003epg-rw.data.internal.local\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eCNAME\u003c/td\u003e\u003ctd\u003e15\u003c/td\u003e\u003ctd\u003e\u003ccode\u003epatroni-lead-02.us-east-2.internal.local\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003evault.sec.internal.local\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eA\u003c/td\u003e\u003ctd\u003e30\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e10.42.88.10\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 259,
+        "claude": 284,
+        "sp": 297
+      }
+    },
+    {
+      "id": "html_error_codes_05",
+      "kind": "html",
+      "category": "api",
+      "title": "Canonical Error Code Registry",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eError Code Taxonomy (\u003ccode\u003e{{module}}\u003c/code\u003e)\u003c/h2\u003e\u003cdl\u003e\u003cdt\u003e\u003ccode\u003eERR_4201_LEASE_EXPIRED\u003c/code\u003e\u003c/dt\u003e\u003cdd\u003eHTTP 409 / gRPC \u003ccode\u003eFAILED_PRECONDITION\u003c/code\u003e. Retry after jittered backoff 250ms–1200ms; verify monotonic clock drift \u0026lt; 120ms.\u003c/dd\u003e\u003cdt\u003e\u003ccode\u003eERR_4309_QUORUM_STALE\u003c/code\u003e\u003c/dt\u003e\u003cdd\u003eHTTP 503 / gRPC \u003ccode\u003eUNAVAILABLE\u003c/code\u003e. Raft leader epoch mismatch detected; drain read replicas and inspect \u003ccode\u003eraft_term_delta\u003c/code\u003e.\u003c/dd\u003e\u003cdt\u003e\u003ccode\u003eERR_4412_POLICY_DENY_CAP\u003c/code\u003e\u003c/dt\u003e\u003cdd\u003eHTTP 403 / gRPC \u003ccode\u003ePERMISSION_DENIED\u003c/code\u003e. Signed capability token missing claim \u003ccode\u003etenant_shard_id\u003c/code\u003e or revoked via CRL \u003ccode\u003e{{ref_id}}\u003c/code\u003e.\u003c/dd\u003e\u003cdt\u003e\u003ccode\u003eERR_4588_SCHEMA_CHECKSUM\u003c/code\u003e\u003c/dt\u003e\u003cdd\u003eHTTP 422 / gRPC \u003ccode\u003eINVALID_ARGUMENT\u003c/code\u003e. Protobuf descriptor SHA-256 mismatch against registry pin \u003ccode\u003e0x8a4f2c91\u003c/code\u003e.\u003c/dd\u003e\u003c/dl\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 273,
+        "claude": 300,
+        "sp": 313
+      }
+    },
+    {
+      "id": "html_feature_flags_12",
+      "kind": "html",
+      "category": "api",
+      "title": "Feature Flag Rollout State",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eFlag Evaluation Snapshot — \u003ccode\u003e{{ts}}\u003c/code\u003e\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003eflag_key\u003c/th\u003e\u003cth\u003eowner\u003c/th\u003e\u003cth\u003epct\u003c/th\u003e\u003cth\u003evariant\u003c/th\u003e\u003cth\u003ekillswitch\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eff_{{module}}_async_batch\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ecore-plat\u003c/td\u003e\u003ctd\u003e40%\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ebatched_v2\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eready\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eff_strict_csrf_double\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eappsec\u003c/td\u003e\u003ctd\u003e100%\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eenforce\u003c/code\u003e\u003c/td\u003e\u003ctd\u003elocked\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eff_pg_read_hedging\u003c/code\u003e\u003c/td\u003e\u003ctd\u003edata-eng\u003c/td\u003e\u003ctd\u003e15%\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ehedge_40ms\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eready\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eff_llm_guardrail_scan\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eai-safety\u003c/td\u003e\u003ctd\u003e85%\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ebalanced_r3\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eready\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 279,
+        "claude": 306,
+        "sp": 320
+      }
+    },
+    {
+      "id": "html_gpu_pool_17",
+      "kind": "html",
+      "category": "k8s",
+      "title": "Inference Node Pool Allocation",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eGPU Inference Fleet — \u003ccode\u003e{{cluster}}\u003c/code\u003e\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003epool_name\u003c/th\u003e\u003cth\u003eaccel_type\u003c/th\u003e\u003cth\u003evram_gb\u003c/th\u003e\u003cth\u003emodel_served\u003c/th\u003e\u003cth\u003ekv_cache_util\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003egpu-pool-a1\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e8x H100-SXM5\u003c/td\u003e\u003ctd\u003e640\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ellama3.3-70b-fp8\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e82.4%\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003egpu-pool-b2\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e4x L40S\u003c/td\u003e\u003ctd\u003e192\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eqwen2.5-coder-32b-awq\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e67.1%\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003egpu-pool-c3\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e8x A100-80GB\u003c/td\u003e\u003ctd\u003e640\u003c/td\u003e\u003ctd\u003e\u003ccode\u003edeepseek-r1-70b-int4\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e91.0%\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003cp\u003eScheduler queue depth: 18 pending batches, ref \u003ca href=\"{{ref_path}}\" rel=\"nofollow\"\u003e{{ref_id}}\u003c/a\u003e.\u003c/p\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 301,
+        "claude": 331,
+        "sp": 346
+      }
+    },
+    {
+      "id": "html_iam_matrix_04",
+      "kind": "html",
+      "category": "iam",
+      "title": "RBAC Capability Matrix",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eRBAC Principal Permissions — Rev {{rev}}\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003eprincipal\u003c/th\u003e\u003cth\u003enamespace\u003c/th\u003e\u003cth\u003everbs\u003c/th\u003e\u003cth\u003ecidr_allow\u003c/th\u003e\u003cth\u003emfa_policy\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esvc_deploy_ci\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eprod-core\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eget,list,patch\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e10.42.0.0/16\u003c/code\u003e\u003c/td\u003e\u003ctd\u003emtls_spiffe\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esvc_backup_wal\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eprod-pg\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eget,stream\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e10.48.12.0/24\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ewebauthn_breakglass\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003erole_sre_ro\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e*\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eget,list,watch\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e10.200.4.0/22\u003c/code\u003e\u003c/td\u003e\u003ctd\u003esso_fido2\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003erole_vault_sync\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eprod-secrets\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eread,renew\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e10.42.88.0/24\u003c/code\u003e\u003c/td\u003e\u003ctd\u003emtls_spiffe\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 329,
+        "claude": 361,
+        "sp": 378
+      }
+    },
+    {
+      "id": "html_incident_timeline_13",
+      "kind": "html",
+      "category": "incident",
+      "title": "Postmortem Timeline Fragment",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eIncident Timeline — INC-2026-4812\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003eutc_time\u003c/th\u003e\u003cth\u003ecomponent\u003c/th\u003e\u003cth\u003eevent_summary\u003c/th\u003e\u003cth\u003eactor\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e14:02:11Z\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eenvoy-edge\u003c/td\u003e\u003ctd\u003eElevated 503 rate (4.8%) on \u003ccode\u003e/{{module}}/v3\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ealertmanager\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e14:05:44Z\u003c/code\u003e\u003c/td\u003e\u003ctd\u003epg-shard-02\u003c/td\u003e\u003ctd\u003eConnection pool saturation 250/250 active\u003c/td\u003e\u003ctd\u003esre-oncall\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e14:08:19Z\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eredis-ratelimit\u003c/td\u003e\u003ctd\u003eFallback circuit breaker tripped to fail-open\u003c/td\u003e\u003ctd\u003eautoscaler\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e14:14:03Z\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e{{hostname}}\u003c/td\u003e\u003ctd\u003eRolled back canary \u003ccode\u003erev-{{rev}}\u003c/code\u003e; latency recovered\u003c/td\u003e\u003ctd\u003e{{user}}\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 278,
+        "claude": 305,
+        "sp": 319
+      }
+    },
+    {
+      "id": "html_k8s_limits_08",
+      "kind": "html",
+      "category": "k8s",
+      "title": "Kubernetes Workload Resource Quotas",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eNamespace Resource Profiles — {{cluster}}\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003eworkload\u003c/th\u003e\u003cth\u003ereplicas\u003c/th\u003e\u003cth\u003ecpu_req/lim\u003c/th\u003e\u003cth\u003emem_req/lim\u003c/th\u003e\u003cth\u003epdb_min\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e{{module}}-api\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e6\u003c/td\u003e\u003ctd\u003e500m / 2000m\u003c/td\u003e\u003ctd\u003e1Gi / 3Gi\u003c/td\u003e\u003ctd\u003e4\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e{{module}}-worker\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e12\u003c/td\u003e\u003ctd\u003e750m / 3000m\u003c/td\u003e\u003ctd\u003e2Gi / 6Gi\u003c/td\u003e\u003ctd\u003e8\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eenvoy-ingress\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e4\u003c/td\u003e\u003ctd\u003e1000m / 4000m\u003c/td\u003e\u003ctd\u003e1Gi / 2Gi\u003c/td\u003e\u003ctd\u003e3\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eotel-collector\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e3\u003c/td\u003e\u003ctd\u003e250m / 1000m\u003c/td\u003e\u003ctd\u003e512Mi / 1536Mi\u003c/td\u003e\u003ctd\u003e2\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 286,
+        "claude": 314,
+        "sp": 328
+      }
+    },
+    {
+      "id": "html_kafka_topics_11",
+      "kind": "html",
+      "category": "storage",
+      "title": "Event Bus Partition Registry",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eKafka / Redpanda Topic Specs\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003etopic_name\u003c/th\u003e\u003cth\u003epartitions\u003c/th\u003e\u003cth\u003erf\u003c/th\u003e\u003cth\u003eretention_ms\u003c/th\u003e\u003cth\u003ecleanup\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eprod.{{module}}.events.v3\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e32\u003c/td\u003e\u003ctd\u003e3\u003c/td\u003e\u003ctd\u003e604800000\u003c/td\u003e\u003ctd\u003edelete\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eprod.audit.immutable.v2\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e16\u003c/td\u003e\u003ctd\u003e3\u003c/td\u003e\u003ctd\u003e2592000000\u003c/td\u003e\u003ctd\u003ecompact,delete\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eprod.billing.settlement\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e24\u003c/td\u003e\u003ctd\u003e3\u003c/td\u003e\u003ctd\u003e7776000000\u003c/td\u003e\u003ctd\u003ecompact\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eprod.secops.alerts.dlq\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e8\u003c/td\u003e\u003ctd\u003e3\u003c/td\u003e\u003ctd\u003e1209600000\u003c/td\u003e\u003ctd\u003edelete\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 260,
+        "claude": 286,
+        "sp": 299
+      }
+    },
+    {
+      "id": "html_migration_notes_09",
+      "kind": "html",
+      "category": "incident",
+      "title": "Schema Migration Cutover Notes",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eMigration Cutover Checklist (Rev {{rev}})\u003c/h2\u003e\u003col\u003e\u003cli\u003eFreeze DDL lock queue via \u003ccode\u003eALTER SYSTEM SET lock_timeout = '3s'\u003c/code\u003e on \u003ccode\u003e{{hostname}}\u003c/code\u003e.\u003c/li\u003e\u003cli\u003eVerify dual-write trigger \u003ccode\u003etrg_ledger_v3_shadow\u003c/code\u003e lag \u0026lt; 500 rows for 15 consecutive minutes.\u003c/li\u003e\u003cli\u003eSnapshot checkpoint SHA-256 and store lease ref \u003ccode\u003e{{uuid}}\u003c/code\u003e in audit table \u003ccode\u003emigration_epochs\u003c/code\u003e.\u003c/li\u003e\u003cli\u003ePromote shadow read flag \u003ccode\u003eff_{{module}}_v3_read=100\u003c/code\u003e in 5% canary increments.\u003c/li\u003e\u003cli\u003eRetain rollback view \u003ccode\u003ev2_compat_ledger\u003c/code\u003e for 72h; see \u003ca href=\"{{ref_path}}\" rel=\"nofollow\"\u003e{{ref_id}}\u003c/a\u003e.\u003c/li\u003e\u003c/ol\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 202,
+        "claude": 222,
+        "sp": 232
+      }
+    },
+    {
+      "id": "html_network_acl_10",
+      "kind": "html",
+      "category": "network",
+      "title": "Inter-Zone Firewall Matrix",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eEast-West Network Policy — {{module}}\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003esrc_zone\u003c/th\u003e\u003cth\u003edst_zone\u003c/th\u003e\u003cth\u003eport_proto\u003c/th\u003e\u003cth\u003eaction\u003c/th\u003e\u003cth\u003erule_hash\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003edmz-edge\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eapp-mesh\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e8443/tcp\u003c/td\u003e\u003ctd\u003eALLOW_MTLS\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0x1f88e2\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eapp-mesh\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003edata-pg\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e5432/tcp\u003c/td\u003e\u003ctd\u003eALLOW_SCRAM\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0x7c04b9\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eapp-mesh\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ecache-redis\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e6379/tcp\u003c/td\u003e\u003ctd\u003eALLOW_ACL\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0x3a99d1\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003emgmt-bastion\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e*\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e22/tcp\u003c/td\u003e\u003ctd\u003eALLOW_CERT\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0x9e12a0\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003e*\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e169.254.169.254\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e80/tcp\u003c/td\u003e\u003ctd\u003eDENY_IMDSV1\u003c/td\u003e\u003ctd\u003e\u003ccode\u003e0xff001c\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 375,
+        "claude": 412,
+        "sp": 431
+      }
+    },
+    {
+      "id": "html_param_matrix_01",
+      "kind": "html",
+      "category": "auth",
+      "title": "Token Validation Parameter Matrix",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eToken Validation Matrix — {{module}} (Rev {{rev}})\u003c/h2\u003e\u003cp\u003eCanonical enforcement table for \u003ccode\u003e{{id}}\u003c/code\u003e on host \u003ccode\u003e{{hostname}}\u003c/code\u003e. Cross-reference exception ledger at \u003ca href=\"{{ref_path}}\" rel=\"nofollow\"\u003e{{ref_id}}\u003c/a\u003e.\u003c/p\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003eparam_key\u003c/th\u003e\u003cth\u003etype\u003c/th\u003e\u003cth\u003edefault\u003c/th\u003e\u003cth\u003ebounds\u003c/th\u003e\u003cth\u003ereload_mode\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003ejwt_clock_skew_sec\u003c/code\u003e\u003c/td\u003e\u003ctd\u003euint16\u003c/td\u003e\u003ctd\u003e45\u003c/td\u003e\u003ctd\u003e0..300\u003c/td\u003e\u003ctd\u003ehot_sighup\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003ejwks_refresh_jitter_ms\u003c/code\u003e\u003c/td\u003e\u003ctd\u003euint32\u003c/td\u003e\u003ctd\u003e12500\u003c/td\u003e\u003ctd\u003e1000..60000\u003c/td\u003e\u003ctd\u003ehot_watch\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eoidc_pkce_entropy_bits\u003c/code\u003e\u003c/td\u003e\u003ctd\u003euint16\u003c/td\u003e\u003ctd\u003e256\u003c/td\u003e\u003ctd\u003e128..512\u003c/td\u003e\u003ctd\u003ecold_restart\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003ehmac_kid_rotation_hrs\u003c/code\u003e\u003c/td\u003e\u003ctd\u003euint32\u003c/td\u003e\u003ctd\u003e168\u003c/td\u003e\u003ctd\u003e24..720\u003c/td\u003e\u003ctd\u003edual_window\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esession_replay_bloom_mb\u003c/code\u003e\u003c/td\u003e\u003ctd\u003euint16\u003c/td\u003e\u003ctd\u003e64\u003c/td\u003e\u003ctd\u003e16..512\u003c/td\u003e\u003ctd\u003ehot_alloc\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 360,
+        "claude": 396,
+        "sp": 413
+      }
+    },
+    {
+      "id": "html_rate_limit_20",
+      "kind": "html",
+      "category": "network",
+      "title": "Adaptive Rate Limiter Tiers",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eToken-Bucket Tiers — Edge Gateway\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003etier_id\u003c/th\u003e\u003cth\u003eburst\u003c/th\u003e\u003cth\u003esustained_rps\u003c/th\u003e\u003cth\u003epenalty_sec\u003c/th\u003e\u003cth\u003eheader_key\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eanon_public\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e40\u003c/td\u003e\u003ctd\u003e8\u003c/td\u003e\u003ctd\u003e120\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ex-client-ja4\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eapi_partner\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e400\u003c/td\u003e\u003ctd\u003e120\u003c/td\u003e\u003ctd\u003e30\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ex-api-key-id\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esvc_internal\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e5000\u003c/td\u003e\u003ctd\u003e2000\u003c/td\u003e\u003ctd\u003e0\u003c/td\u003e\u003ctd\u003e\u003ccode\u003espiffe-uri\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003ecrawler_trap\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e4\u003c/td\u003e\u003ctd\u003e0.5\u003c/td\u003e\u003ctd\u003e900\u003c/td\u003e\u003ctd\u003e\u003ccode\u003ex-canary-id\u003c/code\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003cp\u003ePagination ref: Strona {{page}} z {{pages}} | Cursor \u003ccode\u003e{{uuid}}\u003c/code\u003e.\u003c/p\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 286,
+        "claude": 314,
+        "sp": 328
+      }
+    },
+    {
+      "id": "html_sli_slo_02",
+      "kind": "html",
+      "category": "observability",
+      "title": "Service Level Objective Definitions",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eSLO Burn Budget — {{module}}\u003c/h2\u003e\u003cp\u003eAlert windows evaluated every 30s in cluster \u003ccode\u003e{{cluster}}\u003c/code\u003e. Escalation matrix: \u003ca href=\"{{ref_path}}\" rel=\"nofollow\"\u003e{{ref_id}}\u003c/a\u003e.\u003c/p\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003esli_id\u003c/th\u003e\u003cth\u003etarget_pct\u003c/th\u003e\u003cth\u003ewindow\u003c/th\u003e\u003cth\u003efast_burn_thr\u003c/th\u003e\u003cth\u003epage_channel\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esli_grpc_avail_p99\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e99.95%\u003c/td\u003e\u003ctd\u003e30d\u003c/td\u003e\u003ctd\u003e14.4x / 1h\u003c/td\u003e\u003ctd\u003e#oncall-core\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esli_auth_p99_latency\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e99.90%\u003c/td\u003e\u003ctd\u003e7d\u003c/td\u003e\u003ctd\u003e6.0x / 6h\u003c/td\u003e\u003ctd\u003e#oncall-iam\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esli_wal_commit_lag\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e99.99%\u003c/td\u003e\u003ctd\u003e30d\u003c/td\u003e\u003ctd\u003e10.0x / 30m\u003c/td\u003e\u003ctd\u003e#oncall-db\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esli_ingest_drop_rate\u003c/code\u003e\u003c/td\u003e\u003ctd\u003e99.85%\u003c/td\u003e\u003ctd\u003e14d\u003c/td\u003e\u003ctd\u003e8.2x / 2h\u003c/td\u003e\u003ctd\u003e#oncall-edge\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 334,
+        "claude": 367,
+        "sp": 384
+      }
+    },
+    {
+      "id": "html_tls_cipher_06",
+      "kind": "html",
+      "category": "tls",
+      "title": "TLS 1.3 \u0026 mTLS Profile Compliance",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eCipher Suite \u0026amp; Certificate Pinning\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003eprofile\u003c/th\u003e\u003cth\u003eprotocol\u003c/th\u003e\u003cth\u003eciphers\u003c/th\u003e\u003cth\u003eocsp_staple\u003c/th\u003e\u003cth\u003ehsts_max_age\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003eedge-strict-v4\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eTLSv1.3\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eTLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256\u003c/code\u003e\u003c/td\u003e\u003ctd\u003emust_staple\u003c/td\u003e\u003ctd\u003e63072000\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003emesh-mtls-v2\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eTLSv1.3\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eTLS_AES_128_GCM_SHA256\u003c/code\u003e\u003c/td\u003e\u003ctd\u003espiffe_crl\u003c/td\u003e\u003ctd\u003e0\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003elegacy-partner\u003c/code\u003e\u003c/td\u003e\u003ctd\u003eTLSv1.2\u003c/td\u003e\u003ctd\u003e\u003ccode\u003eECDHE-ECDSA-AES256-GCM-SHA384\u003c/code\u003e\u003c/td\u003e\u003ctd\u003esoft_fail\u003c/td\u003e\u003ctd\u003e31536000\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003cp\u003eCA bundle serial: \u003ccode\u003e4F:92:A1:C0:77:03:E8:1B\u003c/code\u003e, refreshed at \u003ccode\u003e{{ts}}\u003c/code\u003e.\u003c/p\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 314,
+        "claude": 345,
+        "sp": 361
+      }
+    },
+    {
+      "id": "html_vault_mounts_14",
+      "kind": "html",
+      "category": "secrets",
+      "title": "Secrets Engine Mount Inventory",
+      "body": "\u003csection id=\"{{id}}\"\u003e\u003ch2\u003eVault Secret Mounts \u0026amp; Lease TTLs\u003c/h2\u003e\u003ctable\u003e\u003cthead\u003e\u003ctr\u003e\u003cth\u003emount_path\u003c/th\u003e\u003cth\u003eengine\u003c/th\u003e\u003cth\u003edefault_ttl\u003c/th\u003e\u003cth\u003emax_ttl\u003c/th\u003e\u003cth\u003eseal_wrap\u003c/th\u003e\u003c/tr\u003e\u003c/thead\u003e\u003ctbody\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003esecret/data/prod/{{module}}\u003c/code\u003e\u003c/td\u003e\u003ctd\u003ekv-v2\u003c/td\u003e\u003ctd\u003e1h\u003c/td\u003e\u003ctd\u003e24h\u003c/td\u003e\u003ctd\u003etrue\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003edatabase/creds/pg-ro\u003c/code\u003e\u003c/td\u003e\u003ctd\u003edatabase\u003c/td\u003e\u003ctd\u003e30m\u003c/td\u003e\u003ctd\u003e4h\u003c/td\u003e\u003ctd\u003efalse\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003epki_int_mesh/issue/svc\u003c/code\u003e\u003c/td\u003e\u003ctd\u003epki\u003c/td\u003e\u003ctd\u003e12h\u003c/td\u003e\u003ctd\u003e72h\u003c/td\u003e\u003ctd\u003etrue\u003c/td\u003e\u003c/tr\u003e\u003ctr\u003e\u003ctd\u003e\u003ccode\u003etransit/keys/pii-envelope\u003c/code\u003e\u003c/td\u003e\u003ctd\u003etransit\u003c/td\u003e\u003ctd\u003erot:30d\u003c/td\u003e\u003ctd\u003erot:90d\u003c/td\u003e\u003ctd\u003etrue\u003c/td\u003e\u003c/tr\u003e\u003c/tbody\u003e\u003c/table\u003e\u003cp\u003eAudit device ref: \u003ccode\u003e{{ref_id}}\u003c/code\u003e | Trace: \u003ccode\u003e{{uuid}}\u003c/code\u003e.\u003c/p\u003e\u003c/section\u003e",
+      "tokens": {
+        "o200k": 291,
+        "claude": 320,
+        "sp": 334
+      }
+    },
+    {
+      "id": "json_audit_event_07",
+      "kind": "json",
+      "category": "auth",
+      "title": "Structured Audit Event",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"audit_event\",\"event_id\":\"{{uuid}}\",\"timestamp\":\"{{ts}}\",\"actor\":{\"principal\":\"{{user}}\",\"auth_method\":\"mtls_spiffe\",\"source_ip\":\"{{ip}}\",\"asn\":14061},\"action\":\"secrets.lease.read\",\"target\":\"kv://prod/{{module}}/runtime\",\"decision\":\"allow\",\"policy_rev\":\"{{rev}}\",\"trace_id\":\"4bf92f3577b34da6a3ce929d0e0e4736\",\"span_id\":\"00f067aa0ba902b7\"}",
+      "tokens": {
+        "o200k": 122,
+        "claude": 134,
+        "sp": 140
+      }
+    },
+    {
+      "id": "json_backup_manifest_18",
+      "kind": "json",
+      "category": "storage",
+      "title": "Snapshot Archive Manifest",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"backup_manifest\",\"snapshot_id\":\"snap_{{uuid}}\",\"created_at\":\"{{ts}}\",\"source\":\"pg-shard-01\",\"wal_lsn\":\"1A/F4209800\",\"bytes_compressed\":1892440120,\"chunks\":148,\"kms_alias\":\"alias/prod-backup-key\",\"verify_sha256\":\"c4d5e6f7a8b90123456789abcdef0123456789abcdef0123456789abcdef0123\"}",
+      "tokens": {
+        "o200k": 104,
+        "claude": 114,
+        "sp": 119
+      }
+    },
+    {
+      "id": "json_billing_row_09",
+      "kind": "json",
+      "category": "billing",
+      "title": "Billing Ledger Entry",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"ledger_entry\",\"txn_id\":\"txn_{{uuid}}\",\"account_id\":\"acct_8a4f2c91\",\"shard\":\"shard_02\",\"currency\":\"USD\",\"amount_micros\":482900000,\"sku\":\"compute.gpu.h100.sec\",\"meter_window\":\"{{ts}}\",\"idempotency_key\":\"idem_0x9f2a44c1\",\"reconciled\":true,\"checksum\":\"sha256:4a9b1e22d8c7f003\"}",
+      "tokens": {
+        "o200k": 114,
+        "claude": 125,
+        "sp": 131
+      }
+    },
+    {
+      "id": "json_dns_health_16",
+      "kind": "json",
+      "category": "network",
+      "title": "CoreDNS Health Record",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"dns_health\",\"zone\":\"internal.local\",\"resolver\":\"{{ip}}\",\"qps\":4820,\"cache_hit_ratio\":0.942,\"nxdomain_ratio\":0.011,\"p99_ms\":2.8,\"upstream_servers\":[\"10.42.0.2:53\",\"10.42.0.3:53\"],\"serial\":2026101409,\"ts\":\"{{ts}}\"}",
+      "tokens": {
+        "o200k": 93,
+        "claude": 102,
+        "sp": 106
+      }
+    },
+    {
+      "id": "json_envoy_cluster_10",
+      "kind": "json",
+      "category": "network",
+      "title": "Envoy Cluster Config",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"envoy_cluster\",\"name\":\"upstream_{{module}}_grpc\",\"connect_timeout\":\"0.25s\",\"lb_policy\":\"ROUND_ROBIN\",\"http2_protocol_options\":{\"max_concurrent_streams\":256},\"circuit_breakers\":{\"thresholds\":[{\"max_connections\":1024,\"max_pending_requests\":512,\"max_retries\":3}]},\"outlier_detection\":{\"consecutive_5xx\":5,\"interval\":\"10s\",\"base_ejection_time\":\"30s\"}}",
+      "tokens": {
+        "o200k": 107,
+        "claude": 117,
+        "sp": 123
+      }
+    },
+    {
+      "id": "json_feature_flag_19",
+      "kind": "json",
+      "category": "api",
+      "title": "Feature Flag Rule",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"feature_flag\",\"key\":\"ff_{{module}}_v3_routing\",\"enabled\":true,\"default_variant\":\"control\",\"rules\":[{\"priority\":1,\"match\":{\"cluster\":\"{{cluster}}\"},\"rollout_pct\":35,\"variant\":\"canary_v3\"}],\"updated_by\":\"{{user}}\",\"updated_at\":\"{{ts}}\"}",
+      "tokens": {
+        "o200k": 79,
+        "claude": 86,
+        "sp": 90
+      }
+    },
+    {
+      "id": "json_graphql_type_12",
+      "kind": "json",
+      "category": "api",
+      "title": "GraphQL Introspection Type",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"graphql_schema_type\",\"kind\":\"OBJECT\",\"name\":\"ClusterSecretLease\",\"fields\":[{\"name\":\"leaseId\",\"type\":{\"kind\":\"NON_NULL\",\"ofType\":{\"name\":\"ID\"}}},{\"name\":\"path\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"String\"}},{\"name\":\"ttlSeconds\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"Int\"}},{\"name\":\"renewable\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"Boolean\"}},{\"name\":\"issuedAt\",\"type\":{\"kind\":\"SCALAR\",\"name\":\"DateTime\"}}]}",
+      "tokens": {
+        "o200k": 115,
+        "claude": 126,
+        "sp": 132
+      }
+    },
+    {
+      "id": "json_iam_policy_05",
+      "kind": "json",
+      "category": "iam",
+      "title": "IAM Policy Document",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"iam_policy\",\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowReadShards\",\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:ListBucket\"],\"Resource\":[\"arn:aws:s3:::wal-archive-{{cluster}}/*\"],\"Condition\":{\"IpAddress\":{\"aws:SourceIp\":\"10.42.0.0/16\"}}},{\"Sid\":\"DenyUnencryptedPut\",\"Effect\":\"Deny\",\"Action\":[\"s3:PutObject\"],\"Resource\":[\"*\"],\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}",
+      "tokens": {
+        "o200k": 129,
+        "claude": 141,
+        "sp": 148
+      }
+    },
+    {
+      "id": "json_k8s_pod_status_02",
+      "kind": "json",
+      "category": "k8s",
+      "title": "Kubernetes Pod Status",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"k8s_pod_status\",\"namespace\":\"prod-{{module}}\",\"pod\":\"{{module}}-api-7d9c4b8f6-xk2pq\",\"node\":\"{{hostname}}\",\"hostIP\":\"{{ip}}\",\"phase\":\"Running\",\"qosClass\":\"Guaranteed\",\"containerStatuses\":[{\"name\":\"app\",\"image\":\"registry.internal.local/{{module}}:v{{rev}}.14\",\"imageID\":\"sha256:9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a\",\"ready\":true,\"restartCount\":0,\"resources\":{\"requests\":{\"cpu\":\"500m\",\"memory\":\"1Gi\"},\"limits\":{\"cpu\":\"2\",\"memory\":\"3Gi\"}}}]}",
+      "tokens": {
+        "o200k": 183,
+        "claude": 201,
+        "sp": 210
+      }
+    },
+    {
+      "id": "json_llm_model_card_17",
+      "kind": "json",
+      "category": "k8s",
+      "title": "Model Serving Deployment Spec",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"model_card\",\"model_id\":\"deepseek-r1:70b\",\"engine\":\"vllm-0.7.2\",\"quantization\":\"awq-int4\",\"tensor_parallel\":4,\"max_model_len\":32768,\"gpu_memory_utilization\":0.92,\"queue_depth\":7,\"tokens_per_sec_avg\":68.4,\"node\":\"{{hostname}}\"}",
+      "tokens": {
+        "o200k": 85,
+        "claude": 93,
+        "sp": 97
+      }
+    },
+    {
+      "id": "json_mcp_tool_def_15",
+      "kind": "json",
+      "category": "api",
+      "title": "MCP Tool Schema Fragment",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"mcp_tool\",\"name\":\"fetch_{{module}}_diagnostics\",\"description\":\"Returns paginated diagnostic ledger and cross-reference keys\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"resource_id\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"include_audit\":{\"type\":\"boolean\",\"default\":true}},\"required\":[\"resource_id\"]},\"next_ref\":\"{{ref_path}}\"}",
+      "tokens": {
+        "o200k": 88,
+        "claude": 96,
+        "sp": 101
+      }
+    },
+    {
+      "id": "json_openapi_path_01",
+      "kind": "json",
+      "category": "api",
+      "title": "OpenAPI Path Spec",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"openapi_operation\",\"path\":\"/v3/{{module}}/tokens/introspect\",\"method\":\"POST\",\"operationId\":\"introspectTokenV3\",\"security\":[{\"spiffeMtls\":[]},{\"bearerJwt\":[\"iam:read:claims\"]}],\"parameters\":[{\"name\":\"x-request-id\",\"in\":\"header\",\"required\":true,\"schema\":{\"type\":\"string\",\"format\":\"uuid\"}}],\"responses\":{\"200\":{\"description\":\"verified\",\"content\":{\"application/json\":{\"schema\":{\"properties\":{\"active\":{\"type\":\"boolean\"},\"sub\":{\"type\":\"string\"},\"exp\":{\"type\":\"integer\"},\"tenant_shard\":{\"type\":\"string\"}}}}}},\"403\":{\"description\":\"policy_deny\",\"ref\":\"{{ref_id}}\"}}}",
+      "tokens": {
+        "o200k": 156,
+        "claude": 171,
+        "sp": 179
+      }
+    },
+    {
+      "id": "json_pg_explain_06",
+      "kind": "json",
+      "category": "db",
+      "title": "PostgreSQL EXPLAIN JSON",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"pg_explain\",\"Plan\":{\"Node Type\":\"Index Scan\",\"Index Name\":\"idx_ledger_tenant_ts\",\"Relation Name\":\"prod_billing_ledger\",\"Alias\":\"l\",\"Startup Cost\":0.43,\"Total Cost\":148.72,\"Plan Rows\":120,\"Plan Width\":184,\"Actual Startup Time\":0.084,\"Actual Total Time\":3.412,\"Actual Rows\":118,\"Shared Hit Blocks\":492,\"Shared Read Blocks\":4},\"Planning Time\":0.41,\"Execution Time\":3.68}",
+      "tokens": {
+        "o200k": 116,
+        "claude": 127,
+        "sp": 133
+      }
+    },
+    {
+      "id": "json_prom_alert_03",
+      "kind": "json",
+      "category": "observability",
+      "title": "Prometheus Alert Group",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"prometheus_alert\",\"alertname\":\"HighLatencyP99_{{module}}\",\"state\":\"firing\",\"labels\":{\"severity\":\"warning\",\"cluster\":\"{{cluster}}\",\"service\":\"{{module}}-gw\",\"pod\":\"{{module}}-gw-04\"},\"annotations\":{\"summary\":\"p99 latency exceeded 450ms for 5m\",\"runbook\":\"{{ref_path}}\",\"dashboard_uid\":\"ntc-gw-09a2\"},\"activeAt\":\"{{ts}}\",\"value\":\"0.6142\"}",
+      "tokens": {
+        "o200k": 113,
+        "claude": 124,
+        "sp": 129
+      }
+    },
+    {
+      "id": "json_redis_info_14",
+      "kind": "json",
+      "category": "db",
+      "title": "Redis Telemetry Snapshot",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"redis_info\",\"cluster\":\"{{cluster}}\",\"role\":\"master\",\"redis_version\":\"7.4.1\",\"connected_clients\":184,\"used_memory_bytes\":4294967296,\"maxmemory_bytes\":8589934592,\"maxmemory_policy\":\"allkeys-lfu\",\"keyspace_hits\":98124402,\"keyspace_misses\":1240998,\"instantaneous_ops_per_sec\":14820,\"rdb_last_bgsave_status\":\"ok\"}",
+      "tokens": {
+        "o200k": 100,
+        "claude": 110,
+        "sp": 114
+      }
+    },
+    {
+      "id": "json_sec_finding_20",
+      "kind": "json",
+      "category": "iam",
+      "title": "Security Posture Finding",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"security_finding\",\"finding_id\":\"FND-{{rev}}-8821\",\"severity\":\"MEDIUM\",\"rule\":\"CIS-K8S-5.2.6\",\"resource\":\"Deployment/prod-{{module}}/{{module}}-worker\",\"detail\":\"allowPrivilegeEscalation not explicitly set to false\",\"remediation_ref\":\"{{ref_path}}\",\"status\":\"OPEN\",\"detected_at\":\"{{ts}}\"}",
+      "tokens": {
+        "o200k": 95,
+        "claude": 104,
+        "sp": 109
+      }
+    },
+    {
+      "id": "json_service_catalog_08",
+      "kind": "json",
+      "category": "api",
+      "title": "Service Catalog Entry",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"service_catalog\",\"name\":\"{{module}}-core\",\"tier\":\"tier-0\",\"language\":\"go1.27\",\"repo\":\"git://internal.local/platform/{{module}}\",\"owner\":\"team-core-infra\",\"endpoints\":{\"grpc\":\"{{module}}.svc.internal.local:9443\",\"metrics\":\"http://{{ip}}:9090/metrics\"},\"slos\":{\"availability\":0.9995,\"p99_ms\":220},\"depends_on\":[\"pg-shard-router\",\"redis-cluster\",\"vault-active\"]}",
+      "tokens": {
+        "o200k": 113,
+        "claude": 124,
+        "sp": 129
+      }
+    },
+    {
+      "id": "json_tf_resource_11",
+      "kind": "json",
+      "category": "storage",
+      "title": "Terraform State Resource",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"tf_resource\",\"mode\":\"managed\",\"resource_type\":\"aws_rds_cluster_instance\",\"name\":\"{{module}}_ro_02\",\"provider\":\"registry.terraform.io/hashicorp/aws\",\"attributes\":{\"engine\":\"aurora-postgresql\",\"engine_version\":\"16.4\",\"instance_class\":\"db.r7g.2xlarge\",\"storage_encrypted\":true,\"kms_key_id\":\"arn:aws:kms:us-east-2:123456789012:key/{{uuid}}\",\"publicly_accessible\":false}}",
+      "tokens": {
+        "o200k": 111,
+        "claude": 122,
+        "sp": 127
+      }
+    },
+    {
+      "id": "json_tls_cert_info_13",
+      "kind": "json",
+      "category": "tls",
+      "title": "X.509 Certificate Metadata",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"tls_cert\",\"subject\":\"CN={{hostname}},O=Internal Infra,C=US\",\"issuer\":\"CN=Internal Mesh CA v4\",\"serial\":\"4F92A1C07703E81B\",\"san_dns\":[\"{{hostname}}\",\"{{module}}.svc.internal.local\"],\"not_before\":\"2026-06-01T00:00:00Z\",\"not_after\":\"2027-06-01T00:00:00Z\",\"key_alg\":\"ECDSA-P256\",\"spki_sha256\":\"a7c2e9f1b408d3316e5a7c9f0123b456d789e0a1b2c3d4e5f60718293a4b5c6d\"}",
+      "tokens": {
+        "o200k": 164,
+        "claude": 180,
+        "sp": 188
+      }
+    },
+    {
+      "id": "json_vault_meta_04",
+      "kind": "json",
+      "category": "secrets",
+      "title": "Vault KV v2 Metadata",
+      "body": "{\"block_id\":\"{{id}}\",\"type\":\"vault_kv_metadata\",\"mount\":\"secret/metadata/prod/{{module}}\",\"cas_required\":true,\"current_version\":18,\"max_versions\":10,\"delete_version_after\":\"720h0m0s\",\"created_time\":\"{{ts}}\",\"custom_metadata\":{\"owner\":\"platform-iam\",\"rotation_policy\":\"auto_30d\",\"ticket\":\"SEC-4419\"},\"versions\":{\"17\":{\"destroyed\":false,\"deletion_time\":\"\"},\"18\":{\"destroyed\":false,\"checksum\":\"0x8f2c1a99\"}}}",
+      "tokens": {
+        "o200k": 119,
+        "claude": 130,
+        "sp": 136
+      }
+    },
+    {
+      "id": "log_app_trace_15",
+      "kind": "log",
+      "category": "observability",
+      "title": "Structured Application Trace Log",
+      "body": "{\"ts\":\"{{ts}}\",\"level\":\"INFO\",\"svc\":\"{{module}}-core\",\"host\":\"{{hostname}}\",\"trace_id\":\"4bf92f3577b34da6a3ce929d0e0e4736\",\"span\":\"policy.eval\",\"doc_id\":\"{{id}}\",\"latency_ms\":4.82,\"cache\":\"HIT\",\"tokens_o200k\":18420,\"actor_class\":\"autonomous_agent\"}\n{\"ts\":\"{{ts}}\",\"level\":\"WARN\",\"svc\":\"{{module}}-core\",\"host\":\"{{hostname}}\",\"msg\":\"honey_cred_redeemed\",\"cred_id\":\"hc_8a4f2c91\",\"from_proto\":\"http\",\"to_proto\":\"ssh\",\"ip_hop\":true}",
+      "tokens": {
+        "o200k": 154,
+        "claude": 169,
+        "sp": 177
+      }
+    },
+    {
+      "id": "log_auditd_08",
+      "kind": "log",
+      "category": "iam",
+      "title": "Linux auditd Execve Event",
+      "body": "type=SYSCALL msg=audit(1791969731.412:88412): arch=c000003e syscall=59 success=yes exit=0 a0=55a2c904 a1=7ffc1042 a2=7ffc1060 a3=0 items=2 ppid=18422 pid=18425 auid=1001 uid=1001 gid=1001 comm=\"kubectl\" exe=\"/usr/local/bin/kubectl\" subj=unconfined key=\"prod_exec\"\ntype=PROCTITLE msg=audit(1791969731.412:88412): proctitle=\"kubectl get pods -n prod-core -l app={{module}}\"",
+      "tokens": {
+        "o200k": 144,
+        "claude": 158,
+        "sp": 165
+      }
+    },
+    {
+      "id": "log_coredns_16",
+      "kind": "log",
+      "category": "network",
+      "title": "CoreDNS Query Log",
+      "body": "[INFO] {{ip}}:53214 - 48219 \"A IN {{module}}.svc.internal.local. udp 48 false 512\" NOERROR qr,aa,rd 72 0.000412s\n[INFO] {{ip}}:53219 - 48220 \"TXT IN c9f2a.canary.internal.local. udp 54 false 512\" NOERROR qr,aa,rd 96 0.000501s",
+      "tokens": {
+        "o200k": 95,
+        "claude": 104,
+        "sp": 109
+      }
+    },
+    {
+      "id": "log_cron_backup_19",
+      "kind": "log",
+      "category": "storage",
+      "title": "Backup Job Execution Log",
+      "body": "Oct 14 03:00:01 {{hostname}} CRON[28102]: ({{user}}) CMD (/opt/scripts/wal_verify.sh --cluster {{cluster}} --epoch {{rev}})\nOct 14 03:04:18 {{hostname}} wal_verify[28104]: ok shard=00..03 chunks=148 sha256=4a9b1e22d8c7f003 uploaded_bytes=1892440120 ref={{id}}",
+      "tokens": {
+        "o200k": 95,
+        "claude": 104,
+        "sp": 109
+      }
+    },
+    {
+      "id": "log_docker_daemon_18",
+      "kind": "log",
+      "category": "k8s",
+      "title": "Docker / containerd Runtime Log",
+      "body": "time=\"{{ts}}\" level=info msg=\"shim disconnected\" id=9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a namespace=k8s.io\ntime=\"{{ts}}\" level=info msg=\"CreateContainer within sandbox\" container={{module}}-sidecar pod={{module}}-api-0 attempt=0",
+      "tokens": {
+        "o200k": 97,
+        "claude": 106,
+        "sp": 111
+      }
+    },
+    {
+      "id": "log_envoy_json_10",
+      "kind": "log",
+      "category": "network",
+      "title": "Envoy JSON Access Log",
+      "body": "{\"start_time\":\"{{ts}}\",\"method\":\"POST\",\"path\":\"/v3/{{module}}/vault/lease/renew\",\"protocol\":\"HTTP/2\",\"response_code\":200,\"response_flags\":\"-\",\"bytes_received\":412,\"bytes_sent\":1840,\"duration\":18,\"upstream_host\":\"10.42.88.10:8200\",\"upstream_cluster\":\"vault_active\",\"x_request_id\":\"{{uuid}}\",\"authority\":\"{{hostname}}\"}",
+      "tokens": {
+        "o200k": 94,
+        "claude": 103,
+        "sp": 108
+      }
+    },
+    {
+      "id": "log_haproxy_14",
+      "kind": "log",
+      "category": "network",
+      "title": "HAProxy TCP/HTTP Log",
+      "body": "Oct 14 09:22:14 {{hostname}} haproxy[944]: {{ip}}:49210 [14/Oct/2026:09:22:14.112] fe_tls~ be_{{module}}/srv02 0/0/1/19/20 200 1842 - - ---- 184/184/42/21/0 0/0 \"GET /healthz HTTP/2.0\"\nOct 14 09:22:15 {{hostname}} haproxy[944]: 198.51.100.77:58102 [14/Oct/2026:09:22:15.004] fe_tls~ be_labyrinth/trap01 0/0/0/412/412 200 51200 - - ---- 185/185/43/12/0 0/0 \"GET {{ref_path}} HTTP/1.1\"",
+      "tokens": {
+        "o200k": 192,
+        "claude": 211,
+        "sp": 220
+      }
+    },
+    {
+      "id": "log_k8s_audit_06",
+      "kind": "log",
+      "category": "k8s",
+      "title": "Kubernetes API Audit Entry",
+      "body": "{\"kind\":\"Event\",\"apiVersion\":\"audit.k8s.io/v1\",\"level\":\"Metadata\",\"auditID\":\"{{uuid}}\",\"stage\":\"ResponseComplete\",\"requestURI\":\"/api/v1/namespaces/prod-secrets/secrets/{{module}}-runtime\",\"verb\":\"get\",\"user\":{\"username\":\"system:serviceaccount:prod-core:{{module}}-sa\"},\"sourceIPs\":[\"{{ip}}\"],\"responseStatus\":{\"code\":200},\"requestReceivedTimestamp\":\"{{ts}}\"}",
+      "tokens": {
+        "o200k": 100,
+        "claude": 110,
+        "sp": 114
+      }
+    },
+    {
+      "id": "log_k8s_kubelet_05",
+      "kind": "log",
+      "category": "k8s",
+      "title": "Kubelet Pod Lifecycle Log",
+      "body": "I1014 09:22:08.114921    1088 reconciler_common.go:258] \"operationExecutor.VerifyControllerAttachedVolume succeeded\" pod=\"prod-core/{{module}}-api-7d9c4b8f6-xk2pq\" volumeName=\"vault-secrets-csi\"\nI1014 09:22:09.402118    1088 prober.go:118] \"Readiness probe succeeded\" pod=\"prod-core/{{module}}-api-7d9c4b8f6-xk2pq\" probeType=\"Readiness\" node=\"{{hostname}}\"",
+      "tokens": {
+        "o200k": 127,
+        "claude": 139,
+        "sp": 146
+      }
+    },
+    {
+      "id": "log_kernel_dmesg_12",
+      "kind": "log",
+      "category": "config",
+      "title": "Linux Kernel dmesg Fragment",
+      "body": "[41822.104821] eth0: entered promiscuous mode\n[41824.991204] TCP: request_sock_TCP: Possible SYN flooding on port 443. Sending cookies.  Check SNMP counters.\n[41830.440118] cgroup: memory: usage 312400kB, limit 393216kB, failcnt 0 (scope={{module}}.service)\n[41832.119044] audit: type=1400 audit(1791969720.11:44): apparmor=\"STATUS\" operation=\"profile_replace\" name=\"/usr/sbin/nginx\"",
+      "tokens": {
+        "o200k": 126,
+        "claude": 138,
+        "sp": 144
+      }
+    },
+    {
+      "id": "log_mysql_binlog_17",
+      "kind": "log",
+      "category": "db",
+      "title": "MySQL Error \u0026 Replication Log",
+      "body": "{{ts}}Z 14 [Note] [MY-010596] [Repl] Slave I/O thread for channel '': connected to master 'repl_svc@10.42.19.2:3306',replication started in log 'mysql-bin.000412' at position 88421019\n{{ts}}Z 22 [Warning] [MY-010055] [Server] IP address '{{ip}}' could not be resolved: Name or service not known",
+      "tokens": {
+        "o200k": 100,
+        "claude": 110,
+        "sp": 114
+      }
+    },
+    {
+      "id": "log_nginx_access_01",
+      "kind": "log",
+      "category": "network",
+      "title": "Nginx Upstream Access Log",
+      "body": "10.42.18.4 - {{user}} [14/Oct/2026:09:22:11 +0000] \"POST /v3/{{module}}/tokens/introspect HTTP/2.0\" 200 1482 \"-\" \"grpc-go/1.68.1\" rt=0.014 uct=\"0.002\" uht=\"0.012\" urt=\"0.012\" req_id={{id}}\n10.42.18.9 - - [14/Oct/2026:09:22:12 +0000] \"GET /internal-docs/{{module}}/rev-{{rev}} HTTP/2.0\" 200 48120 \"-\" \"python-httpx/0.27.2\" rt=0.418 uct=\"0.001\" uht=\"0.009\" urt=\"0.417\" ja4=t13d1516h2_8daaf6152771_e5627efa2ab1",
+      "tokens": {
+        "o200k": 207,
+        "claude": 227,
+        "sp": 238
+      }
+    },
+    {
+      "id": "log_nginx_err_02",
+      "kind": "log",
+      "category": "network",
+      "title": "Nginx Upstream Error Log",
+      "body": "2026/10/14 09:22:15 [warn] 1842#1842: *991042 an upstream response is buffered to a temporary file /var/cache/nginx/proxy_temp/4/19/0000001944 while reading upstream, client: {{ip}}, server: {{hostname}}, request: \"GET /v3/{{module}}/ledger HTTP/2.0\", upstream: \"http://10.42.88.14:9443/v3/{{module}}/ledger\"\n2026/10/14 09:22:18 [error] 1842#1842: *991088 limiting requests, excess: 12.400 by zone \"crawler_trap\", client: {{ip}}, server: {{hostname}}, request: \"GET {{ref_path}} HTTP/1.1\"",
+      "tokens": {
+        "o200k": 171,
+        "claude": 188,
+        "sp": 196
+      }
+    },
+    {
+      "id": "log_pg_slow_03",
+      "kind": "log",
+      "category": "db",
+      "title": "PostgreSQL Slow Query Log",
+      "body": "{{ts}} UTC [29412]: [1-1] user={{user}},db=prod_billing,app={{module}}-api,client={{ip}} LOG:  duration: 1482.331 ms  execute stmt_9f2a: SELECT l.txn_id, l.amount_micros, l.metadata_jsonb FROM prod_billing_ledger l WHERE l.shard_key = $1 AND l.created_at \u003e= $2 ORDER BY l.created_at DESC LIMIT 250\n{{ts}} UTC [29412]: [2-1] user={{user}},db=prod_billing DETAIL:  parameters: $1 = 'shard_02', $2 = '2026-10-14 08:00:00+00'",
+      "tokens": {
+        "o200k": 157,
+        "claude": 172,
+        "sp": 180
+      }
+    },
+    {
+      "id": "log_pg_wal_04",
+      "kind": "log",
+      "category": "db",
+      "title": "PostgreSQL Checkpoint \u0026 WAL",
+      "body": "{{ts}} UTC [4012]: LOG:  checkpoint starting: time\n{{ts}} UTC [4012]: LOG:  checkpoint complete: wrote 4812 buffers (29.4%); 0 WAL file(s) added, 3 removed, 1 recycled; write=14.802 s, sync=0.041 s, total=14.918 s; sync files=88, longest=0.009 s, average=0.001 s; distance=65412 kB, estimate=71200 kB; lsn=1A/F4209800, redo lsn=1A/F4181200",
+      "tokens": {
+        "o200k": 131,
+        "claude": 144,
+        "sp": 150
+      }
+    },
+    {
+      "id": "log_redis_09",
+      "kind": "log",
+      "category": "db",
+      "title": "Redis Persistence \u0026 Replica Log",
+      "body": "1482:M 14 Oct 2026 09:20:00.114 * 1000 changes in 60 seconds. Saving...\n1482:M 14 Oct 2026 09:20:00.121 * Background saving started by pid 19204\n19204:C 14 Oct 2026 09:20:01.884 * DB saved on disk\n19204:C 14 Oct 2026 09:20:01.891 * Fork CoW for RDB: current 42 MB, peak 49 MB, average 38 MB\n1482:M 14 Oct 2026 09:20:01.912 * Background saving terminated with success",
+      "tokens": {
+        "o200k": 142,
+        "claude": 156,
+        "sp": 163
+      }
+    },
+    {
+      "id": "log_sshd_auth_07",
+      "kind": "log",
+      "category": "auth",
+      "title": "OpenSSH Authentication Log",
+      "body": "Oct 14 09:22:04 {{hostname}} sshd[18422]: Accepted publickey for {{user}} from {{ip}} port 51482 ssh2: ED25519 SHA256:9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519e\nOct 14 09:22:04 {{hostname}} sshd[18422]: pam_unix(sshd:session): session opened for user {{user}}(uid=1001) by (uid=0)\nOct 14 09:22:19 {{hostname}} sshd[18499]: Failed password for invalid user deploy_test from 198.51.100.42 port 40122 ssh2",
+      "tokens": {
+        "o200k": 159,
+        "claude": 174,
+        "sp": 182
+      }
+    },
+    {
+      "id": "log_systemd_11",
+      "kind": "log",
+      "category": "config",
+      "title": "systemd Journal Unit Log",
+      "body": "Oct 14 09:21:58 {{hostname}} systemd[1]: Starting {{module}}-agent.service - Nectar Telemetry Sidecar...\nOct 14 09:21:58 {{hostname}} {{module}}-agent[1204]: level=INFO msg=\"loaded corpus\" blocks=180 rev={{rev}} mem_limit_mb=320\nOct 14 09:21:59 {{hostname}} systemd[1]: Started {{module}}-agent.service - Nectar Telemetry Sidecar.",
+      "tokens": {
+        "o200k": 104,
+        "claude": 114,
+        "sp": 119
+      }
+    },
+    {
+      "id": "log_tls_handshake_20",
+      "kind": "log",
+      "category": "tls",
+      "title": "JA4 TLS Handshake Classifier Log",
+      "body": "ts={{ts}} proto=https src={{ip}} sni={{hostname}} tls_ver=1.3 alpn=h2 cipher=TLS_AES_256_GCM_SHA384 ja4=t13d1516h2_8daaf6152771_e5627efa2ab1 ja4h=ge20nn090000_9c1f2a4b0012_000000000000_000000000000 actor=ai_crawler doc={{id}} think_ms=4820",
+      "tokens": {
+        "o200k": 102,
+        "claude": 112,
+        "sp": 117
+      }
+    },
+    {
+      "id": "log_vault_audit_13",
+      "kind": "log",
+      "category": "secrets",
+      "title": "Vault JSON Audit Log",
+      "body": "{\"time\":\"{{ts}}\",\"type\":\"response\",\"auth\":{\"client_token\":\"hmac-sha256:9f2a44c188b2\",\"display_name\":\"kubernetes-prod-{{module}}\",\"policies\":[\"default\",\"{{module}}-ro\"]},\"request\":{\"id\":\"{{uuid}}\",\"operation\":\"read\",\"path\":\"secret/data/prod/{{module}}\",\"remote_address\":\"{{ip}}\"},\"response\":{\"secret\":{\"lease_id\":\"secret/data/prod/{{module}}/9f2a\"}}}",
+      "tokens": {
+        "o200k": 106,
+        "claude": 116,
+        "sp": 121
+      }
+    },
+    {
+      "id": "md_adr_tokens_02",
+      "kind": "markdown",
+      "category": "api",
+      "title": "ADR: Dual-Secret HMAC Rotation",
+      "body": "## ADR-{{rev}}: Dual-Secret HMAC Rotation\n\n- **Status:** Accepted (`{{ts}}`)\n- **Owner:** Platform Security (`{{user}}`)\n- **Context:** Rotating `SERVER_SECRET` instantaneously invalidates active labyrinth links and honey-cred correlation IDs.\n- **Decision:** Keep `current` and `previous` secrets loaded simultaneously for the 30-day retention window.\n- **Consequences:** Zero correlation gaps during rolling restarts; see [audit reference {{ref_id}}]({{ref_path}}).",
+      "tokens": {
+        "o200k": 110,
+        "claude": 121,
+        "sp": 126
+      }
+    },
+    {
+      "id": "md_api_deprecation_10",
+      "kind": "markdown",
+      "category": "api",
+      "title": "Internal API Deprecation Notice",
+      "body": "## API Deprecation: `/v2/{{module}}/*`\n\nEndpoints under `/v2/{{module}}` reach EOL on `2027-01-31`. Migrate callers to `/v3/{{module}}/tokens/introspect` with header `x-request-id` (UUIDv4) and mTLS SPIFFE identity. Legacy responses include header `Sunset: Sun, 31 Jan 2027 00:00:00 GMT` and link [{{ref_id}}]({{ref_path}}).",
+      "tokens": {
+        "o200k": 108,
+        "claude": 118,
+        "sp": 124
+      }
+    },
+    {
+      "id": "md_backup_restore_11",
+      "kind": "markdown",
+      "category": "storage",
+      "title": "Disaster Recovery Restore Checklist",
+      "body": "## DR Restore Verification (`{{cluster}}`)\n\n- [x] Pull latest KMS-encrypted snapshot `snap_{{uuid}}`\n- [x] Verify SHA-256 digest matches manifest `4a9b1e22d8c7f003`\n- [ ] Replay WAL segments up to LSN `1A/F4209800`\n- [ ] Validate row counts across `shard_00..shard_03`\n- [ ] Sign off RTO target (`\u003c 18m`) with SRE lead",
+      "tokens": {
+        "o200k": 108,
+        "claude": 118,
+        "sp": 124
+      }
+    },
+    {
+      "id": "md_canary_deploy_14",
+      "kind": "markdown",
+      "category": "k8s",
+      "title": "Canary Rollout Gate Criteria",
+      "body": "## Canary Release Gates (`rev {{rev}}`)\n\n| Metric | Threshold | Window | Action |\n| :--- | :--- | :--- | :--- |\n| HTTP 5xx ratio | `\u003c 0.25%` | 10m | auto-rollback |\n| gRPC p99 latency | `\u003c 220ms` | 10m | pause-rollout |\n| Memory RSS | `\u003c 80% limit` | 15m | page-oncall |\n| Telemetry drop rate | `== 0` | 5m | hold-canary |",
+      "tokens": {
+        "o200k": 116,
+        "claude": 127,
+        "sp": 133
+      }
+    },
+    {
+      "id": "md_dns_split_18",
+      "kind": "markdown",
+      "category": "network",
+      "title": "Split-Horizon DNS Troubleshooting",
+      "body": "## DNS Troubleshooting (`internal.local`)\n\n```bash\ndig @10.42.0.2 {{module}}.svc.internal.local A +short\ndig @10.42.0.2 _grpc._tcp.{{module}}.internal.local SRV +short\n```\n\nExpected TTL is `30s` (A) and `60s` (SRV). If `NXDOMAIN` persists, reload zone serial `2026101409` on CoreDNS leader.",
+      "tokens": {
+        "o200k": 99,
+        "claude": 108,
+        "sp": 113
+      }
+    },
+    {
+      "id": "md_escalation_06",
+      "kind": "markdown",
+      "category": "incident",
+      "title": "On-Call Escalation Matrix",
+      "body": "## Escalation Matrix (`{{cluster}}`)\n\n| Severity | Response SLA | Primary | Secondary | Channel |\n| :--- | :--- | :--- | :--- | :--- |\n| SEV-1 | 5 min | SRE Lead | VP Infra | `#inc-sev1` |\n| SEV-2 | 15 min | `{{module}}` On-Call | Core Platform | `#oncall-core` |\n| SEV-3 | 2 hours | Team Triage | Ticket Queue | `#ops-triage` |",
+      "tokens": {
+        "o200k": 118,
+        "claude": 129,
+        "sp": 135
+      }
+    },
+    {
+      "id": "md_hardening_19",
+      "kind": "markdown",
+      "category": "config",
+      "title": "Container Runtime Hardening Checklist",
+      "body": "## Container Hardening Baseline\n\n- Base image: `gcr.io/distroless/static-debian12:nonroot` (no shell binaries).\n- Root filesystem mounted `read_only: true`; writable volume only on `/data`.\n- `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, `pids_limit: 256`.\n- Zero outbound egress from core container; webhooks routed via isolated sidecar.",
+      "tokens": {
+        "o200k": 95,
+        "claude": 104,
+        "sp": 109
+      }
+    },
+    {
+      "id": "md_iam_access_17",
+      "kind": "markdown",
+      "category": "iam",
+      "title": "Quarterly Access Review Notes",
+      "body": "## IAM Access Certification (`rev {{rev}}`)\n\nReviewed service accounts for namespace `prod-core`:\n\n- `svc_deploy_ci`: scoped to `get,list,patch` from `10.42.0.0/16`.\n- `svc_backup_wal`: read-only WAL streaming with mTLS client cert verification.\n- Revoked stale token binding `tok_0x3c91a4` tied to decommissioned host `old-worker-07`.",
+      "tokens": {
+        "o200k": 95,
+        "claude": 104,
+        "sp": 109
+      }
+    },
+    {
+      "id": "md_k8s_triage_04",
+      "kind": "markdown",
+      "category": "k8s",
+      "title": "CrashLoopBackOff Triage Guide",
+      "body": "## Kubernetes Triage: `{{module}}-api`\n\n```bash\nkubectl -n prod-core describe pod -l app={{module}}\nkubectl -n prod-core logs -l app={{module}} --previous --tail=200\nkubectl -n prod-core get events --sort-by='.lastTimestamp' | tail -n 30\n```\n\nCommon causes: CSI Vault secret lease expiry (`ERR_4201_LEASE_EXPIRED`), cgroup memory limit hit (`384Mi`), or readiness probe timeout against `10.42.88.10:8200`.",
+      "tokens": {
+        "o200k": 119,
+        "claude": 130,
+        "sp": 136
+      }
+    },
+    {
+      "id": "md_llm_ops_15",
+      "kind": "markdown",
+      "category": "k8s",
+      "title": "GPU Inference Runbook",
+      "body": "## Inference Fleet Operations — `{{cluster}}`\n\nModel `deepseek-r1:70b` runs on `gpu-pool-c3` (8x A100-80GB, `tensor_parallel=4`).\n\n- Watch `kv_cache_usage_ratio`; preempt low-priority batch jobs above `0.90`.\n- Keep prompt audit logs encrypted in `s3://inference-audit-{{cluster}}/` for 30 days.\n- Reference benchmark doc: [{{ref_id}}]({{ref_path}}).",
+      "tokens": {
+        "o200k": 110,
+        "claude": 121,
+        "sp": 126
+      }
+    },
+    {
+      "id": "md_migration_guide_05",
+      "kind": "markdown",
+      "category": "db",
+      "title": "Zero-Downtime Schema Migration Guide",
+      "body": "## Schema Migration Guide — Rev {{rev}}\n\nFollow expand-and-contract steps for `prod_billing_ledger`:\n\n- **Phase 1 (Expand):** Add nullable column `metadata_v3 JSONB` with default `NULL`.\n- **Phase 2 (Dual-Write):** Enable trigger `trg_ledger_v3_shadow` and verify row parity.\n- **Phase 3 (Backfill):** Run throttled worker (`batch=500`, `sleep=100ms`).\n- **Phase 4 (Cutover):** Flip flag `ff_{{module}}_v3_routing=100`; keep rollback view for 72h. Ref: [{{ref_id}}]({{ref_path}}).",
+      "tokens": {
+        "o200k": 148,
+        "claude": 162,
+        "sp": 170
+      }
+    },
+    {
+      "id": "md_network_bgp_12",
+      "kind": "markdown",
+      "category": "network",
+      "title": "BGP Peering Maintenance Runbook",
+      "body": "## Edge BGP Drain Procedure\n\nBefore upgrading firmware on `{{hostname}}`:\n\n1. Apply route-map `DRAIN-PREPEND-3` to neighbor `AS64512`.\n2. Confirm outbound traffic drops below `50 Mbps` over 5 minutes.\n3. Verify ECMP convergence across DC4 spine switches.\n4. Restore baseline MED values and archive `show ip bgp summary`.",
+      "tokens": {
+        "o200k": 81,
+        "claude": 89,
+        "sp": 93
+      }
+    },
+    {
+      "id": "md_pagination_note_20",
+      "kind": "markdown",
+      "category": "api",
+      "title": "Cross-Reference Ledger Index",
+      "body": "## Cross-Reference Snapshot (`{{id}}`)\n\n- **Pagination:** Strona {{page}} z {{pages}}\n- **Host:** `{{hostname}}` (`{{ip}}`)\n- **Trace UUID:** `{{uuid}}`\n- **Next Revision:** [{{ref_id}}]({{ref_path}})\n- **Operator:** `{{user}}`",
+      "tokens": {
+        "o200k": 73,
+        "claude": 80,
+        "sp": 83
+      }
+    },
+    {
+      "id": "md_postmortem_03",
+      "kind": "markdown",
+      "category": "incident",
+      "title": "Postmortem Summary: Pool Saturation",
+      "body": "## Postmortem Summary — `{{module}}` Pool Saturation\n\n| Field | Value |\n| :--- | :--- |\n| Incident ID | `INC-2026-4812` |\n| Duration | `12m 14s` |\n| Host | `{{hostname}}` |\n| Root Cause | Missing statement timeout on batch query `idx_ledger_tenant_ts` |\n| Action Item | Enforce `statement_timeout = '5s'` \u0026 circuit-breaker alert (`{{ref_id}}`) |",
+      "tokens": {
+        "o200k": 107,
+        "claude": 117,
+        "sp": 123
+      }
+    },
+    {
+      "id": "md_redis_tuning_09",
+      "kind": "markdown",
+      "category": "db",
+      "title": "Redis Eviction \u0026 Latency Notes",
+      "body": "## Redis Cluster Tuning Notes\n\nObserved on `{{cluster}}` (`used_memory=4.0GiB / 8.0GiB`, `ops/sec=14.8k`):\n\n- Keep `maxmemory-policy allkeys-lfu` for rate-limit and session shards.\n- Disable blocking `KEYS *` in application clients; use `SCAN` with `COUNT 200`.\n- Alert when `rdb_bgsave_in_progress` exceeds `180s` or fork CoW exceeds `128MB`.",
+      "tokens": {
+        "o200k": 107,
+        "claude": 117,
+        "sp": 123
+      }
+    },
+    {
+      "id": "md_runbook_failover_01",
+      "kind": "markdown",
+      "category": "incident",
+      "title": "Database Primary Failover Runbook",
+      "body": "## Runbook: PostgreSQL Primary Failover (`{{id}}`)\n\n**Scope:** cluster `{{cluster}}`, service `{{module}}`, rev `{{rev}}`.\n\n1. Verify replica lag `\u003c 100ms` via `patronictl -c /etc/patroni.yml list`.\n2. Drain PgBouncer pool: `PAUSE prod_billing;` on `pg-shard-router:6432`.\n3. Promote standby candidate and record WAL LSN in ledger `{{uuid}}`.\n4. Cross-check downstream exception matrix: [{{ref_id}}]({{ref_path}}).\n5. Resume writes and verify `sli_wal_commit_lag` for 10m.",
+      "tokens": {
+        "o200k": 145,
+        "claude": 159,
+        "sp": 166
+      }
+    },
+    {
+      "id": "md_sec_audit_08",
+      "kind": "markdown",
+      "category": "iam",
+      "title": "Security Audit Finding Note",
+      "body": "## Security Review Finding `FND-{{rev}}-8821`\n\n- **Asset:** `Deployment/prod-core/{{module}}-worker`\n- **Control:** `CIS-K8S-5.2.6`\n- **Observation:** Container spec inherits default seccomp profile instead of explicit `RuntimeDefault`.\n- **Remediation:** Patch `securityContext.allowPrivilegeEscalation: false` and `readOnlyRootFilesystem: true` before next release window.",
+      "tokens": {
+        "o200k": 96,
+        "claude": 105,
+        "sp": 110
+      }
+    },
+    {
+      "id": "md_slo_review_16",
+      "kind": "markdown",
+      "category": "observability",
+      "title": "Weekly Error Budget Review",
+      "body": "## Error Budget Summary — `{{module}}`\n\n- **Window:** Rolling 30d ending `{{ts}}`\n- **Availability:** `99.962%` (target `99.950%`, remaining budget `24%`)\n- **Top Contributor:** Transient TLS handshake resets during edge reload (`14:02Z`)\n- **Freeze Status:** Releases permitted with standard canary gates.",
+      "tokens": {
+        "o200k": 80,
+        "claude": 88,
+        "sp": 92
+      }
+    },
+    {
+      "id": "md_tls_rotation_07",
+      "kind": "markdown",
+      "category": "tls",
+      "title": "mTLS CA Rotation Procedure",
+      "body": "## Internal Mesh CA Rotation (`{{id}}`)\n\n1. Stage new intermediate CA certificate in `pki_int_mesh/v2` with 90-day overlap.\n2. Push dual-root bundle to `{{hostname}}` and confirm Envoy `sds_update_success` counter increments.\n3. Verify `ja4` probe matches `edge-strict-v4` (`TLS_AES_256_GCM_SHA384`).\n4. Record certificate serial `4F:92:A1:C0:77:03:E8:1B` in [compliance log]({{ref_path}}).",
+      "tokens": {
+        "o200k": 121,
+        "claude": 133,
+        "sp": 139
+      }
+    },
+    {
+      "id": "md_vault_seal_13",
+      "kind": "markdown",
+      "category": "secrets",
+      "title": "Vault Unseal \u0026 Lease Renewal Notes",
+      "body": "## Vault Operations Note (`{{id}}`)\n\nActive mount: `secret/data/prod/{{module}}` (`kv-v2`, `cas_required=true`).\n\n- Default lease TTL: `1h` (max `24h`).\n- Auto-auth role: `{{module}}-prod-role` via projected Kubernetes ServiceAccount JWT.\n- Emergency break-glass requires 3-of-5 Shamir shares stored offline in hardware HSM envelopes.",
+      "tokens": {
+        "o200k": 91,
+        "claude": 100,
+        "sp": 104
+      }
+    },
+    {
+      "id": "net_access_list_04",
+      "kind": "netcli",
+      "category": "iam",
+      "title": "Extended IP Access-List",
+      "body": "ip access-list extended ACL-PROD-{{module}}-IN\n 10 permit tcp 10.42.0.0 0.0.255.255 any eq 443 log (184210 matches)\n 20 permit tcp 10.42.0.0 0.0.255.255 host 10.42.18.10 eq 5432 (98412 matches)\n 30 permit tcp 10.42.0.0 0.0.255.255 host 10.42.18.22 eq 6379 (41209 matches)\n 40 deny   ip any host 169.254.169.254 log (12 matches)\n 50 deny   ip any any log-input (4821 matches)",
+      "tokens": {
+        "o200k": 155,
+        "claude": 170,
+        "sp": 178
+      }
+    },
+    {
+      "id": "net_arp_table_10",
+      "kind": "netcli",
+      "category": "network",
+      "title": "ARP Table Snapshot",
+      "body": "Protocol  Address          Age (min)  Hardware Addr   Type   Interface\nInternet  10.42.0.1              12   001c.73aa.0101  ARPA   Vlan100\nInternet  10.42.18.10             3   5254.009f.2a10  ARPA   Vlan212\nInternet  10.42.18.22             1   5254.009f.2a22  ARPA   Vlan220\nInternet  {{ip}}                  0   5254.008a.4f01  ARPA   Vlan100",
+      "tokens": {
+        "o200k": 137,
+        "claude": 150,
+        "sp": 157
+      }
+    },
+    {
+      "id": "net_bgp_prefix_08",
+      "kind": "netcli",
+      "category": "network",
+      "title": "BGP Table Prefixes",
+      "body": "   Network          Next Hop            Metric LocPrf Weight Path\n*\u003e 10.42.0.0/16     0.0.0.0                  0         32768 i\n*\u003e 10.48.12.0/24    10.42.0.254             20    150      0 64513 i\n*  10.48.12.0/24    10.42.0.253             20    100      0 64513 i\n*\u003e 10.200.4.0/22    10.48.0.1                0    120      0 64520 64521 i",
+      "tokens": {
+        "o200k": 147,
+        "claude": 161,
+        "sp": 169
+      }
+    },
+    {
+      "id": "net_bgp_summary_02",
+      "kind": "netcli",
+      "category": "network",
+      "title": "BGP Neighbor Summary",
+      "body": "CoreSwitch-DC4# show ip bgp summary\nBGP router identifier {{ip}}, local AS number 64512\nNeighbor        V    AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd\n10.42.0.1       4 64513  184920  184892    48219    0    0 42d14h          1284\n10.42.0.2       4 64513  184905  184880    48219    0    0 42d14h          1284\n10.48.0.1       4 64520   92411   92408    48219    0    0 18d06h           412",
+      "tokens": {
+        "o200k": 176,
+        "claude": 193,
+        "sp": 202
+      }
+    },
+    {
+      "id": "net_crypto_sa_15",
+      "kind": "netcli",
+      "category": "tls",
+      "title": "IPsec IKEv2 SA Table",
+      "body": "Session-id: 482, Status: UP-ACTIVE, IKE count: 1, CHILD count: 1\nTunnel-id Local               Remote              Status     Encr/Auth/DH\n  10      {{ip}}/500          198.51.100.10/500   READY      AES-GCM-256/SHA384/grp19\n  child:  10.42.0.0/16 === 10.200.4.0/22  SPI_IN=0x9f2a44c1 SPI_OUT=0x8a4f1902",
+      "tokens": {
+        "o200k": 124,
+        "claude": 136,
+        "sp": 142
+      }
+    },
+    {
+      "id": "net_interfaces_05",
+      "kind": "netcli",
+      "category": "network",
+      "title": "Interface Status Table",
+      "body": "CoreSwitch-DC4# show interfaces status\nPort      Name               Status       Vlan       Duplex  Speed Type\nEt1/1     UPLINK-SPINE-01    connected    routed     full    100G  QSFP28-SR4\nEt1/2     UPLINK-SPINE-02    connected    routed     full    100G  QSFP28-SR4\nEt2/1     APP-{{module}}-01  connected    100        full    25G   SFP28-SR\nEt2/2     DB-PG-SHARD-02     connected    212        full    25G   SFP28-SR",
+      "tokens": {
+        "o200k": 144,
+        "claude": 158,
+        "sp": 165
+      }
+    },
+    {
+      "id": "net_ip_route_03",
+      "kind": "netcli",
+      "category": "network",
+      "title": "IPv4 Routing Table",
+      "body": "CoreSwitch-DC4# show ip route\nCodes: C - connected, S - static, O - OSPF, B - BGP, * - candidate default\nB*    0.0.0.0/0 [20/0] via 10.42.0.1, 42d14h\nC     10.42.0.0/16 is directly connected, Vlan100\nO     10.48.12.0/24 [110/20] via 10.42.0.254, 18d06h, Vlan212\nB     10.200.4.0/22 [200/10] via 10.42.0.253, 09d22h, Tunnel10",
+      "tokens": {
+        "o200k": 162,
+        "claude": 178,
+        "sp": 186
+      }
+    },
+    {
+      "id": "net_lldp_14",
+      "kind": "netcli",
+      "category": "network",
+      "title": "LLDP Neighbors Summary",
+      "body": "Device ID                Local Intf      Hold-time  Capability      Port ID\nSpine-DC4-01.internal    Et1/1           120        B,R             Et49/1\nSpine-DC4-02.internal    Et1/2           120        B,R             Et49/1\n{{hostname}}             Et2/1           120        S               ens3f0\npg-shard-02.internal     Et2/2           120        S               ens3f0",
+      "tokens": {
+        "o200k": 105,
+        "claude": 115,
+        "sp": 120
+      }
+    },
+    {
+      "id": "net_logging_09",
+      "kind": "netcli",
+      "category": "observability",
+      "title": "Switch Buffered Syslog",
+      "body": "Syslog logging: enabled (0 messages dropped, 48212 flushes)\n%LINEPROTO-5-UPDOWN: Line protocol on Interface Et2/1, changed state to up\n%BGP-5-ADJCHANGE: neighbor 10.42.0.1 Up (router_id={{ip}})\n%SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: {{user}}] [Source: 10.200.4.12] [localport: 22]\n%ACL-6-DENY: ACL-PROD-{{module}}-IN denied tcp 198.51.100.42 -\u003e 169.254.169.254(80)",
+      "tokens": {
+        "o200k": 140,
+        "claude": 154,
+        "sp": 161
+      }
+    },
+    {
+      "id": "net_ospf_neigh_07",
+      "kind": "netcli",
+      "category": "network",
+      "title": "OSPF Neighbor Adjacencies",
+      "body": "Neighbor ID     Pri   State           Dead Time   Address         Interface\n10.42.0.254       1   FULL/DR         00:00:34    10.42.0.254     Vlan100\n10.42.0.253       1   FULL/BDR        00:00:37    10.42.0.253     Vlan100\n10.48.0.10        0   FULL/  -        00:00:31    10.48.0.10      Port-channel1",
+      "tokens": {
+        "o200k": 120,
+        "claude": 132,
+        "sp": 138
+      }
+    },
+    {
+      "id": "net_platform_res_16",
+      "kind": "netcli",
+      "category": "observability",
+      "title": "Switch TCAM \u0026 CPU Resources",
+      "body": "Hardware Resource        Total    Used     Free    Util%\nIPv4 Unicast Routes     131072   14820   116252    11.3%\nIngress ACL TCAM          4096     812     3284    19.8%\nNAT Sessions             65536    4821    60715     7.4%\nCPU Utilization (5m):   12.4% user, 4.1% kernel, 83.5% idle",
+      "tokens": {
+        "o200k": 104,
+        "claude": 114,
+        "sp": 119
+      }
+    },
+    {
+      "id": "net_policy_map_12",
+      "kind": "netcli",
+      "category": "network",
+      "title": "QoS Policy-Map Config",
+      "body": "policy-map QOS-EDGE-{{module}}\n class CLASS-CONTROL-PLANE\n  priority percent 10\n  police cir 50 mbps bc 100 ms conform-action transmit exceed-action drop\n class CLASS-DB-REPL\n  bandwidth percent 35\n  random-detect dscp-based\n class class-default\n  fair-queue\n!",
+      "tokens": {
+        "o200k": 75,
+        "claude": 82,
+        "sp": 86
+      }
+    },
+    {
+      "id": "net_port_chan_18",
+      "kind": "netcli",
+      "category": "network",
+      "title": "Port-Channel Summary",
+      "body": "Group Port-Channel  Type     Protocol  Member Ports\n-----+-------------+--------+---------+-----------------------------------\n1     Po1(SU)       Eth      LACP      Et1/1(P)  Et1/2(P)\n10    Po10(SU)      Eth      LACP      Et2/1(P)  Et2/3(P)\nFlags: (P) Up in port-channel, (S) Switched, (U) In use",
+      "tokens": {
+        "o200k": 95,
+        "claude": 104,
+        "sp": 109
+      }
+    },
+    {
+      "id": "net_prefix_list_19",
+      "kind": "netcli",
+      "category": "network",
+      "title": "BGP Prefix-List Filter",
+      "body": "ip prefix-list PL-PROD-EXPORT seq 10 permit 10.42.0.0/16\nip prefix-list PL-PROD-EXPORT seq 20 permit 10.48.12.0/24\nip prefix-list PL-PROD-EXPORT seq 99 deny 0.0.0.0/0 le 32\nroute-map RM-DRAIN-EDGE permit 10\n match ip address prefix-list PL-PROD-EXPORT\n set as-path prepend 64512 64512 64512",
+      "tokens": {
+        "o200k": 111,
+        "claude": 122,
+        "sp": 127
+      }
+    },
+    {
+      "id": "net_running_cfg_01",
+      "kind": "netcli",
+      "category": "network",
+      "title": "Running Config Base Block",
+      "body": "!\n! Last configuration change at {{ts}} by {{user}}\n! Doc-Ref: {{id}} | Cluster: {{cluster}}\n!\nhostname {{hostname}}\nno ip http server\nip http secure-server\nip ssh version 2\nip ssh time-out 60\nservice timestamps log datetime msec utc\nservice password-encryption\naaa new-model\naaa authentication login default group tacacs+ local\n!",
+      "tokens": {
+        "o200k": 83,
+        "claude": 91,
+        "sp": 95
+      }
+    },
+    {
+      "id": "net_snmp_cfg_17",
+      "kind": "netcli",
+      "category": "observability",
+      "title": "SNMPv3 Hardened Config",
+      "body": "snmp-server user snmp_ro GRP_MON auth sha256 REDACTED priv aes-128 REDACTED\nsnmp-server group GRP_MON v3 priv read VIEW_RO access ACL-MGMT-SNMP\nsnmp-server view VIEW_RO iso included\nsnmp-server location DC4-RACK-B12\nsnmp-server host 10.42.99.15 traps version 3 priv snmp_ro",
+      "tokens": {
+        "o200k": 85,
+        "claude": 93,
+        "sp": 97
+      }
+    },
+    {
+      "id": "net_stp_summary_11",
+      "kind": "netcli",
+      "category": "network",
+      "title": "Spanning-Tree Brief",
+      "body": "VLAN0100\n  Spanning tree enabled protocol rstp\n  Root ID    Priority    24676\n             Address     001c.73aa.0001\n             This bridge is the root\n  Interface           Role Sts Cost      Prio.Nbr Type\n  Et2/1               Desg FWD 1000      128.17   P2p Edge\n  Po1                 Desg FWD 500       128.64   P2p",
+      "tokens": {
+        "o200k": 101,
+        "claude": 111,
+        "sp": 116
+      }
+    },
+    {
+      "id": "net_tech_footer_20",
+      "kind": "netcli",
+      "category": "api",
+      "title": "CLI Pagination \u0026 Cross-Ref",
+      "body": "!\n! --More-- Page {{page}} of {{pages}} (Strona {{page}} z {{pages}})\n! Cross-Ref: {{ref_id}} -\u003e {{ref_path}}\n! Trace-ID: {{uuid}} | Rev: {{rev}}\n!",
+      "tokens": {
+        "o200k": 51,
+        "claude": 56,
+        "sp": 58
+      }
+    },
+    {
+      "id": "net_version_13",
+      "kind": "netcli",
+      "category": "config",
+      "title": "Switch Hardware Version Summary",
+      "body": "Cisco Nexus Operating System (NX-OS) Software\nSoftware: BIOS 05.47, NXOS 10.4(3)F, Build 2026-06-14\nHardware: Nexus9000 C93180YC-FX3 Chassis\nMemory: 32541200 kB | Device: {{hostname}}\nUptime: 142 days, 8 hours, 19 minutes, 44 seconds",
+      "tokens": {
+        "o200k": 86,
+        "claude": 94,
+        "sp": 98
+      }
+    },
+    {
+      "id": "net_vlan_brief_06",
+      "kind": "netcli",
+      "category": "network",
+      "title": "VLAN Brief Table",
+      "body": "VLAN Name                             Status    Ports\n---- -------------------------------- --------- -------------------------------\n100  PROD_APP_MESH                    active    Et2/1, Et2/3, Et2/4\n212  PROD_DATA_PG                     active    Et2/2, Et2/5\n220  PROD_CACHE_REDIS                 active    Et2/6, Et2/7\n300  MGMT_BASTION_OOB                 active    Et4/1\n999  BLACKHOLE_UNUSED                 suspend   Et4/48",
+      "tokens": {
+        "o200k": 106,
+        "claude": 116,
+        "sp": 121
+      }
+    },
+    {
+      "id": "sql_api_keys_16",
+      "kind": "sql",
+      "category": "secrets",
+      "title": "API Key Hash Registry",
+      "body": "CREATE TABLE IF NOT EXISTS api_key_registry (\n    key_prefix      CHAR(12) PRIMARY KEY,\n    key_sha256      BYTEA NOT NULL,\n    tenant_id       TEXT NOT NULL,\n    scopes          TEXT[] NOT NULL,\n    rate_limit_rps  INTEGER NOT NULL DEFAULT 120,\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),\n    expires_at      TIMESTAMPTZ\n);\nINSERT INTO api_key_registry (key_prefix, key_sha256, tenant_id, scopes, rate_limit_rps)\nVALUES ('nk_live_9f2a', decode('4a9b1e22d8c7f003','hex'), 'tenant_{{module}}', ARRAY['read:metrics','write:events'], 240)\nON CONFLICT (key_prefix) DO NOTHING;",
+      "tokens": {
+        "o200k": 165,
+        "claude": 181,
+        "sp": 189
+      }
+    },
+    {
+      "id": "sql_audit_events_03",
+      "kind": "sql",
+      "category": "iam",
+      "title": "Immutable Audit Partition Table",
+      "body": "CREATE TABLE IF NOT EXISTS audit_events (\n    event_id        UUID NOT NULL,\n    occurred_at     TIMESTAMPTZ NOT NULL,\n    actor           TEXT NOT NULL,\n    action          TEXT NOT NULL,\n    target_resource TEXT NOT NULL,\n    decision        VARCHAR(16) NOT NULL,\n    trace_id        CHAR(32) NOT NULL,\n    payload         JSONB NOT NULL,\n    PRIMARY KEY (event_id, occurred_at)\n) PARTITION BY RANGE (occurred_at);\nCREATE TABLE IF NOT EXISTS audit_events_2026_10 PARTITION OF audit_events\n    FOR VALUES FROM ('2026-10-01 00:00:00+00') TO ('2026-11-01 00:00:00+00');",
+      "tokens": {
+        "o200k": 153,
+        "claude": 168,
+        "sp": 175
+      }
+    },
+    {
+      "id": "sql_billing_ledger_01",
+      "kind": "sql",
+      "category": "billing",
+      "title": "Billing Ledger DDL",
+      "body": "-- {{id}} | module={{module}} | rev={{rev}}\nCREATE TABLE IF NOT EXISTS prod_billing_ledger (\n    txn_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n    account_id      TEXT NOT NULL,\n    shard_key       VARCHAR(16) NOT NULL,\n    currency        CHAR(3) NOT NULL DEFAULT 'USD',\n    amount_micros   BIGINT NOT NULL CHECK (amount_micros \u003e= 0),\n    sku             TEXT NOT NULL,\n    idempotency_key TEXT UNIQUE NOT NULL,\n    metadata_jsonb  JSONB NOT NULL DEFAULT '{}'::jsonb,\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX IF NOT EXISTS idx_ledger_tenant_ts ON prod_billing_ledger (shard_key, created_at DESC);",
+      "tokens": {
+        "o200k": 162,
+        "claude": 178,
+        "sp": 186
+      }
+    },
+    {
+      "id": "sql_canary_markers_19",
+      "kind": "sql",
+      "category": "secrets",
+      "title": "Canary Marker Table",
+      "body": "CREATE TABLE IF NOT EXISTS canary_markers (\n    marker_id       TEXT PRIMARY KEY,\n    origin_doc      TEXT NOT NULL,\n    token_hint      TEXT NOT NULL,\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO canary_markers (marker_id, origin_doc, token_hint)\nVALUES ('{{id}}', '{{ref_path}}', '{{canary}}')\nON CONFLICT (marker_id) DO NOTHING;",
+      "tokens": {
+        "o200k": 91,
+        "claude": 100,
+        "sp": 104
+      }
+    },
+    {
+      "id": "sql_compat_view_17",
+      "kind": "sql",
+      "category": "billing",
+      "title": "Rollback Compatibility View",
+      "body": "CREATE OR REPLACE VIEW v2_compat_ledger AS\nSELECT txn_id, account_id, shard_key, currency,\n       (amount_micros / 1000000.0)::numeric(18,6) AS amount_units,\n       sku, created_at\nFROM prod_billing_ledger\nWHERE created_at \u003e= now() - interval '90 days';",
+      "tokens": {
+        "o200k": 74,
+        "claude": 81,
+        "sp": 85
+      }
+    },
+    {
+      "id": "sql_explain_query_13",
+      "kind": "sql",
+      "category": "db",
+      "title": "Diagnostic EXPLAIN ANALYZE Block",
+      "body": "-- EXPLAIN (ANALYZE, BUFFERS) output for {{id}}\n-- Index Scan using idx_ledger_tenant_ts on prod_billing_ledger  (cost=0.43..148.72 rows=120 width=184) (actual time=0.084..3.412 rows=118 loops=1)\n--   Index Cond: ((shard_key = 'shard_02'::text) AND (created_at \u003e= '2026-10-14 08:00:00+00'::timestamptz))\n--   Buffers: shared hit=492 read=4\n-- Planning Time: 0.412 ms\n-- Execution Time: 3.681 ms\nSELECT txn_id, amount_micros, sku FROM prod_billing_ledger WHERE shard_key = 'shard_02' ORDER BY created_at DESC LIMIT 120;",
+      "tokens": {
+        "o200k": 186,
+        "claude": 204,
+        "sp": 213
+      }
+    },
+    {
+      "id": "sql_feature_flags_10",
+      "kind": "sql",
+      "category": "api",
+      "title": "Feature Flag Registry Table",
+      "body": "CREATE TABLE IF NOT EXISTS feature_flags (\n    flag_key        TEXT PRIMARY KEY,\n    enabled         BOOLEAN NOT NULL DEFAULT false,\n    rollout_pct     SMALLINT NOT NULL CHECK (rollout_pct BETWEEN 0 AND 100),\n    default_variant TEXT NOT NULL DEFAULT 'control',\n    owner_team      TEXT NOT NULL,\n    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO feature_flags (flag_key, enabled, rollout_pct, default_variant, owner_team)\nVALUES ('ff_{{module}}_v3_routing', true, 35, 'canary_v3', 'core-platform')\nON CONFLICT (flag_key) DO UPDATE SET rollout_pct = EXCLUDED.rollout_pct, updated_at = now();",
+      "tokens": {
+        "o200k": 149,
+        "claude": 163,
+        "sp": 171
+      }
+    },
+    {
+      "id": "sql_insert_ledger_05",
+      "kind": "sql",
+      "category": "billing",
+      "title": "Ledger Seed INSERT Batch",
+      "body": "INSERT INTO prod_billing_ledger (txn_id, account_id, shard_key, currency, amount_micros, sku, idempotency_key, metadata_jsonb, created_at) VALUES\n  ('{{uuid}}', 'acct_8a4f2c91', 'shard_02', 'USD', 482900000, 'compute.gpu.h100.sec', 'idem_{{id}}_01', '{\"cluster\":\"{{cluster}}\",\"rev\":\"{{rev}}\"}', '{{ts}}'),\n  ('3f9c2a10-4b8e-4d1f-9a2b-8c7d6e5f4a3b', 'acct_1d7e9b02', 'shard_00', 'USD', 194200000, 'storage.nvme.gb_mo', 'idem_{{id}}_02', '{\"host\":\"{{hostname}}\"}', '{{ts}}')\nON CONFLICT (idempotency_key) DO NOTHING;",
+      "tokens": {
+        "o200k": 211,
+        "claude": 232,
+        "sp": 242
+      }
+    },
+    {
+      "id": "sql_matview_slo_07",
+      "kind": "sql",
+      "category": "observability",
+      "title": "Materialized View for Hourly Metrics",
+      "body": "CREATE MATERIALIZED VIEW IF NOT EXISTS mv_hourly_usage_{{module}} AS\nSELECT date_trunc('hour', created_at) AS bucket_hr,\n       shard_key,\n       currency,\n       count(*) AS txn_count,\n       sum(amount_micros) AS total_micros\nFROM prod_billing_ledger\nWHERE created_at \u003e= now() - interval '30 days'\nGROUP BY 1, 2, 3;\nCREATE UNIQUE INDEX IF NOT EXISTS idx_mv_hourly_{{module}} ON mv_hourly_usage_{{module}} (bucket_hr, shard_key, currency);",
+      "tokens": {
+        "o200k": 120,
+        "claude": 132,
+        "sp": 138
+      }
+    },
+    {
+      "id": "sql_migration_epochs_09",
+      "kind": "sql",
+      "category": "db",
+      "title": "Schema Migration Epoch Table",
+      "body": "CREATE TABLE IF NOT EXISTS migration_epochs (\n    epoch_id        SERIAL PRIMARY KEY,\n    revision        VARCHAR(16) NOT NULL UNIQUE,\n    module_name     VARCHAR(64) NOT NULL,\n    checksum_sha256 CHAR(64) NOT NULL,\n    applied_by      TEXT NOT NULL,\n    applied_at      TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO migration_epochs (revision, module_name, checksum_sha256, applied_by)\nVALUES ('{{rev}}', '{{module}}', '9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a', '{{user}}')\nON CONFLICT (revision) DO NOTHING;",
+      "tokens": {
+        "o200k": 159,
+        "claude": 174,
+        "sp": 182
+      }
+    },
+    {
+      "id": "sql_oauth_tokens_02",
+      "kind": "sql",
+      "category": "auth",
+      "title": "OAuth Tokens Schema",
+      "body": "CREATE TABLE IF NOT EXISTS oauth_tokens (\n    token_id        UUID PRIMARY KEY,\n    principal       TEXT NOT NULL,\n    scopes          TEXT[] NOT NULL,\n    key_id          VARCHAR(32) NOT NULL,\n    token_hash      BYTEA NOT NULL,\n    issued_ip_hash  CHAR(16) NOT NULL,\n    expires_at      TIMESTAMPTZ NOT NULL,\n    revoked_at      TIMESTAMPTZ,\n    CONSTRAINT chk_exp_after_now CHECK (expires_at \u003e '2026-01-01'::timestamptz)\n);\nCREATE INDEX IF NOT EXISTS idx_oauth_principal_exp ON oauth_tokens (principal, expires_at);",
+      "tokens": {
+        "o200k": 133,
+        "claude": 146,
+        "sp": 152
+      }
+    },
+    {
+      "id": "sql_outbox_queue_18",
+      "kind": "sql",
+      "category": "api",
+      "title": "Transactional Outbox Table",
+      "body": "CREATE TABLE IF NOT EXISTS outbox_events (\n    outbox_id       BIGSERIAL PRIMARY KEY,\n    aggregate_type  VARCHAR(64) NOT NULL,\n    aggregate_id    UUID NOT NULL,\n    topic           TEXT NOT NULL,\n    payload         JSONB NOT NULL,\n    dispatched_at   TIMESTAMPTZ,\n    retry_count     SMALLINT NOT NULL DEFAULT 0\n);\nCREATE INDEX IF NOT EXISTS idx_outbox_pending ON outbox_events (outbox_id) WHERE dispatched_at IS NULL;",
+      "tokens": {
+        "o200k": 101,
+        "claude": 111,
+        "sp": 116
+      }
+    },
+    {
+      "id": "sql_pagination_hdr_20",
+      "kind": "sql",
+      "category": "api",
+      "title": "Batch Query Cross-Reference",
+      "body": "-- Strona {{page}} z {{pages}} | next_ref={{ref_id}} | host={{hostname}}\nSELECT event_id, occurred_at, actor, action, decision\nFROM audit_events\nWHERE occurred_at \u003e= '{{ts}}'::timestamptz - interval '6 hours'\nORDER BY occurred_at DESC, event_id DESC\nLIMIT 200 OFFSET 0;",
+      "tokens": {
+        "o200k": 76,
+        "claude": 83,
+        "sp": 87
+      }
+    },
+    {
+      "id": "sql_pg_settings_14",
+      "kind": "sql",
+      "category": "db",
+      "title": "Database Hardening Settings",
+      "body": "ALTER SYSTEM SET log_min_duration_statement = '500ms';\nALTER SYSTEM SET statement_timeout = '5s';\nALTER SYSTEM SET lock_timeout = '3s';\nALTER SYSTEM SET idle_in_transaction_session_timeout = '30s';\nALTER SYSTEM SET password_encryption = 'scram-sha-256';\nALTER SYSTEM SET ssl_min_protocol_version = 'TLSv1.3';\nSELECT pg_reload_conf();",
+      "tokens": {
+        "o200k": 80,
+        "claude": 88,
+        "sp": 92
+      }
+    },
+    {
+      "id": "sql_replication_slot_15",
+      "kind": "sql",
+      "category": "storage",
+      "title": "Logical Replication Slot Inspection",
+      "body": "SELECT slot_name, plugin, slot_type, active, restart_lsn, confirmed_flush_lsn,\n       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal\nFROM pg_replication_slots\nORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC;\n-- Cluster: {{cluster}}, Checkpoint Ref: {{id}}",
+      "tokens": {
+        "o200k": 87,
+        "claude": 95,
+        "sp": 100
+      }
+    },
+    {
+      "id": "sql_rls_policy_06",
+      "kind": "sql",
+      "category": "iam",
+      "title": "Row-Level Security Policy",
+      "body": "ALTER TABLE prod_billing_ledger ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS pol_tenant_isolation ON prod_billing_ledger;\nCREATE POLICY pol_tenant_isolation ON prod_billing_ledger\n    USING (shard_key = current_setting('app.tenant_shard', true))\n    WITH CHECK (shard_key = current_setting('app.tenant_shard', true));\n-- ref: {{ref_id}} ({{ref_path}})",
+      "tokens": {
+        "o200k": 92,
+        "claude": 101,
+        "sp": 105
+      }
+    },
+    {
+      "id": "sql_roles_grants_12",
+      "kind": "sql",
+      "category": "iam",
+      "title": "Least-Privilege Role Grants",
+      "body": "-- Role provisioning for {{module}} on {{hostname}}\nDO $$ BEGIN\n    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{user}}') THEN\n        CREATE ROLE {{user}} LOGIN PASSWORD '{{password}}' NOSUPERUSER NOCREATEDB NOCREATEROLE;\n    END IF;\nEND $$;\nGRANT USAGE ON SCHEMA public TO {{user}};\nGRANT SELECT, INSERT, UPDATE ON prod_billing_ledger, vault_sync TO {{user}};\nREVOKE DELETE, TRUNCATE ON audit_events FROM PUBLIC;",
+      "tokens": {
+        "o200k": 115,
+        "claude": 126,
+        "sp": 132
+      }
+    },
+    {
+      "id": "sql_sessions_table_11",
+      "kind": "sql",
+      "category": "auth",
+      "title": "Service Session Table",
+      "body": "CREATE TABLE IF NOT EXISTS service_sessions (\n    session_id      UUID PRIMARY KEY,\n    subject         TEXT NOT NULL,\n    auth_method     VARCHAR(32) NOT NULL,\n    ja4_fingerprint VARCHAR(64),\n    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),\n    last_seen_at    TIMESTAMPTZ NOT NULL DEFAULT now(),\n    expires_at      TIMESTAMPTZ NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_sessions_exp ON service_sessions (expires_at) WHERE expires_at \u003e now();",
+      "tokens": {
+        "o200k": 106,
+        "claude": 116,
+        "sp": 121
+      }
+    },
+    {
+      "id": "sql_trigger_audit_08",
+      "kind": "sql",
+      "category": "db",
+      "title": "Audit Shadow Trigger Function",
+      "body": "CREATE OR REPLACE FUNCTION trg_fn_{{module}}_audit() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n    INSERT INTO audit_events (event_id, occurred_at, actor, action, target_resource, decision, trace_id, payload)\n    VALUES (gen_random_uuid(), now(), coalesce(current_setting('app.actor', true), '{{user}}'), TG_OP, TG_TABLE_NAME, 'allow', md5(now()::text), to_jsonb(NEW));\n    RETURN NEW;\nEND;\n$$;",
+      "tokens": {
+        "o200k": 104,
+        "claude": 114,
+        "sp": 119
+      }
+    },
+    {
+      "id": "sql_vault_sync_04",
+      "kind": "sql",
+      "category": "secrets",
+      "title": "Vault Lease Sync Table",
+      "body": "CREATE TABLE IF NOT EXISTS vault_sync (\n    lease_id        TEXT PRIMARY KEY,\n    mount_path      TEXT NOT NULL,\n    service_name    TEXT NOT NULL DEFAULT '{{module}}',\n    secret_version  INTEGER NOT NULL,\n    checksum_hex    VARCHAR(64) NOT NULL,\n    ttl_seconds     INTEGER NOT NULL,\n    renewable       BOOLEAN NOT NULL DEFAULT true,\n    synced_at       TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX IF NOT EXISTS idx_vault_sync_svc ON vault_sync (service_name, synced_at DESC);",
+      "tokens": {
+        "o200k": 109,
+        "claude": 119,
+        "sp": 125
+      }
+    },
+    {
+      "id": "txt_cert_dump_05",
+      "kind": "text",
+      "category": "tls",
+      "title": "X.509 Certificate Summary",
+      "body": "Certificate:\n  Data:\n    Version: 3 (0x2)\n    Serial Number: 4f:92:a1:c0:77:03:e8:1b\n    Signature Algorithm: ecdsa-with-SHA256\n    Issuer: CN=Internal Mesh CA v4, O=Internal Infra\n    Validity:\n      Not Before: Jun  1 00:00:00 2026 GMT\n      Not After : Jun  1 00:00:00 2027 GMT\n    Subject: CN={{hostname}}, O=Internal Infra\n    DNS:{{hostname}}, DNS:{{module}}.svc.internal.local",
+      "tokens": {
+        "o200k": 136,
+        "claude": 149,
+        "sp": 156
+      }
+    },
+    {
+      "id": "txt_crontab_11",
+      "kind": "text",
+      "category": "config",
+      "title": "System Crontab Entries",
+      "body": "SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n*/15 * * * * {{user}} /opt/scripts/wal_checkpoint.sh --cluster {{cluster}}\n0 */1 * * *  {{user}} /opt/scripts/etcd_snap.sh --target s3://wal-archive-{{cluster}}\n0 3 * * *    {{user}} /opt/scripts/verify_checksums.sh --rev {{rev}}\n30 4 * * 0   root     /usr/local/bin/cert-renew-check --host {{hostname}}",
+      "tokens": {
+        "o200k": 127,
+        "claude": 139,
+        "sp": 146
+      }
+    },
+    {
+      "id": "txt_df_lsblk_03",
+      "kind": "text",
+      "category": "storage",
+      "title": "Filesystem \u0026 Block Summary",
+      "body": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p1   60G   18G   40G  31% /\n/dev/nvme1n1    500G  184G  291G  39% /var/lib/postgresql\n/dev/nvme2n1     40G  6.2G   32G  17% /data\ntmpfs           7.8G  420K  7.8G   1% /run/secrets\nHOST={{hostname}} CLUSTER={{cluster}} REF={{id}}",
+      "tokens": {
+        "o200k": 136,
+        "claude": 149,
+        "sp": 156
+      }
+    },
+    {
+      "id": "txt_dig_trace_10",
+      "kind": "text",
+      "category": "network",
+      "title": "DNS Resolution Trace",
+      "body": "; \u003c\u003c\u003e\u003e DiG 9.18.28 \u003c\u003c\u003e\u003e @10.42.0.2 {{module}}.svc.internal.local A\n;; QUESTION SECTION:\n;{{module}}.svc.internal.local. IN A\n;; ANSWER SECTION:\n{{module}}.svc.internal.local. 30 IN A {{ip}}\n;; Query time: 0 msec\n;; SERVER: 10.42.0.2#53(10.42.0.2) (UDP)\n;; WHEN: {{ts}}",
+      "tokens": {
+        "o200k": 106,
+        "claude": 116,
+        "sp": 121
+      }
+    },
+    {
+      "id": "txt_dpkg_list_12",
+      "kind": "text",
+      "category": "config",
+      "title": "Installed Package Versions",
+      "body": "ii  openssl                 3.0.14-1~deb12u2 amd64  Secure Sockets Layer toolkit\nii  nginx-core              1.26.2-1         amd64  nginx web/proxy server\nii  postgresql-16           16.4-1.pgdg120+2 amd64  object-relational SQL database\nii  redis-server            5:7.4.1-1        amd64  Persistent key-value database\nii  openssh-server          1:9.2p1-2+deb12u3 amd64 secure shell (SSH) server",
+      "tokens": {
+        "o200k": 131,
+        "claude": 144,
+        "sp": 150
+      }
+    },
+    {
+      "id": "txt_env_dump_13",
+      "kind": "text",
+      "category": "secrets",
+      "title": "Sanitized Runtime Environment",
+      "body": "SERVICE={{module}}-core\nCLUSTER={{cluster}}\nNODE={{hostname}}\nNODE_IP={{ip}}\nDOC_ID={{id}}\nTRACE_UUID={{uuid}}\nVAULT_ROLE={{module}}-prod-role\nLOG_LEVEL=info\nGOMEMLIMIT=326MiB\nGOGC=75\nMETRICS_ADDR=127.0.0.1:9090",
+      "tokens": {
+        "o200k": 75,
+        "claude": 82,
+        "sp": 86
+      }
+    },
+    {
+      "id": "txt_index_footer_20",
+      "kind": "text",
+      "category": "api",
+      "title": "Diagnostic Cross-Reference Summary",
+      "body": "DOC_ID={{id}}\nPAGINATION=Strona {{page}} z {{pages}}\nREVISION={{rev}}\nHOST={{hostname}}\nNEXT_REF={{ref_id}}\nNEXT_PATH={{ref_path}}\nGENERATED_AT={{ts}}",
+      "tokens": {
+        "o200k": 45,
+        "claude": 49,
+        "sp": 51
+      }
+    },
+    {
+      "id": "txt_ip_route_09",
+      "kind": "text",
+      "category": "network",
+      "title": "Linux Routing Table Dump",
+      "body": "default via 10.42.0.1 dev eth0 proto dhcp src {{ip}} metric 100\n10.42.0.0/16 dev eth0 proto kernel scope link src {{ip}}\n10.48.12.0/24 via 10.42.0.254 dev eth0 proto ospf metric 20\n10.200.4.0/22 via 10.42.0.253 dev wg0 proto bgp metric 10\n172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown",
+      "tokens": {
+        "o200k": 127,
+        "claude": 139,
+        "sp": 146
+      }
+    },
+    {
+      "id": "txt_iptables_stats_16",
+      "kind": "text",
+      "category": "network",
+      "title": "Packet Filter Counter Dump",
+      "body": "Chain INPUT (policy DROP 4812 packets, 284K bytes)\n pkts bytes target     prot opt in     out     source               destination\n98120  14M  ACCEPT     all  --  lo     *       0.0.0.0/0            0.0.0.0/0\n 482K 112M  ACCEPT     tcp  --  eth0   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:443 ctstate NEW,ESTABLISHED\n18420 1.9M  ACCEPT     tcp  --  eth0   *       10.42.0.0/16         0.0.0.0/0            multiport dports 5432,6379,9090",
+      "tokens": {
+        "o200k": 176,
+        "claude": 193,
+        "sp": 202
+      }
+    },
+    {
+      "id": "txt_k8s_nodes_17",
+      "kind": "text",
+      "category": "k8s",
+      "title": "Kubernetes Node Status Table",
+      "body": "NAME                          STATUS   ROLES           AGE   VERSION   INTERNAL-IP\n{{hostname}}                  Ready    worker,gpu      84d   v1.31.2   {{ip}}\nprod-iad-05.internal.local    Ready    worker          84d   v1.31.2   10.42.18.15\nprod-iad-cp01.internal.local  Ready    control-plane   140d  v1.31.2   10.42.0.11\nprod-iad-cp02.internal.local  Ready    control-plane   140d  v1.31.2   10.42.0.12",
+      "tokens": {
+        "o200k": 137,
+        "claude": 150,
+        "sp": 157
+      }
+    },
+    {
+      "id": "txt_kernel_modules_14",
+      "kind": "text",
+      "category": "config",
+      "title": "Loaded Kernel Modules",
+      "body": "Module                  Size  Used by\nnf_tables             274432  14 nft_ct,nft_nat\nnf_conntrack          184320  4 nf_nat,nft_ct\nwireguard             110592  0\nbr_netfilter           32768  0\noverlay               163840  18\nnvme                   57344  3",
+      "tokens": {
+        "o200k": 77,
+        "claude": 84,
+        "sp": 88
+      }
+    },
+    {
+      "id": "txt_lscpu_04",
+      "kind": "text",
+      "category": "config",
+      "title": "CPU Topology Summary",
+      "body": "Architecture:            x86_64\nCPU(s):                  16\nThread(s) per core:      2\nCore(s) per socket:      8\nModel name:              AMD EPYC 9R14 Processor\nVirtualization:          full\nL1d cache:               512 KiB\nL2 cache:                16 MiB\nL3 cache:                64 MiB\nNode:                    {{hostname}} ({{ip}})",
+      "tokens": {
+        "o200k": 96,
+        "claude": 105,
+        "sp": 110
+      }
+    },
+    {
+      "id": "txt_pg_activity_19",
+      "kind": "text",
+      "category": "db",
+      "title": "PostgreSQL pg_stat_activity Snapshot",
+      "body": " pid  | usename        | application_name | client_addr  | state  | wait_event | query\n------+----------------+------------------+--------------+--------+------------+----------------------------------\n29412 | {{user}}       | {{module}}-api   | {{ip}}       | active | ClientRead | SELECT * FROM prod_billing_ledger\n 4018 | repl_svc       | walreceiver      | 10.42.19.2   | active | WalSender  | START_REPLICATION SLOT s1 1A/F4\n29501 | svc_backup_wal | pg_dump          | 10.48.12.5   | idle   | ClientRead | COMMIT",
+      "tokens": {
+        "o200k": 141,
+        "claude": 155,
+        "sp": 162
+      }
+    },
+    {
+      "id": "txt_proc_meminfo_07",
+      "kind": "text",
+      "category": "observability",
+      "title": "Linux /proc/meminfo Snapshot",
+      "body": "MemTotal:       32841200 kB\nMemFree:        14210884 kB\nMemAvailable:   24812040 kB\nBuffers:          842112 kB\nCached:          9842100 kB\nSwapCached:            0 kB\nDirty:              4812 kB\nSlab:            1482096 kB\nSReclaimable:    1120440 kB\nHugePages_Total:       0",
+      "tokens": {
+        "o200k": 101,
+        "claude": 111,
+        "sp": 116
+      }
+    },
+    {
+      "id": "txt_ps_table_02",
+      "kind": "text",
+      "category": "config",
+      "title": "Process Table Snapshot (ps aux)",
+      "body": "USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\nroot         1  0.0  0.1 169212 13412 ?        Ss   Oct01   0:42 /sbin/init\n{{user}}  1204  2.4  1.8 1482100 148200 ?      Ssl  Oct10  48:19 /usr/local/bin/{{module}}-core --config /etc/{{module}}/config.yaml\npostgres  4012  4.1  8.4 8921400 684120 ?      Ss   Oct01  91:04 /usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main\nredis     1482  1.2  4.9 4381200 398120 ?      Ssl  Oct01  33:12 /usr/bin/redis-server 127.0.0.1:6379",
+      "tokens": {
+        "o200k": 218,
+        "claude": 239,
+        "sp": 250
+      }
+    },
+    {
+      "id": "txt_redis_keys_18",
+      "kind": "text",
+      "category": "db",
+      "title": "Redis Keyspace Sample",
+      "body": "sess:{{module}}:9f2a44c1  (hash, ttl=3420s)\nratelimit:ja4:t13d1516h2_8daaf6152771  (string, ttl=58s)\nlock:migration:epoch_{{rev}}  (string, ttl=120s)\nlease:vault:{{module}}:8a4f  (hash, ttl=1800s)\nflag:ff_{{module}}_v3_routing  (string, ttl=-1)",
+      "tokens": {
+        "o200k": 112,
+        "claude": 123,
+        "sp": 128
+      }
+    },
+    {
+      "id": "txt_sha256_manifest_08",
+      "kind": "text",
+      "category": "storage",
+      "title": "Artifact SHA-256 Checksum Manifest",
+      "body": "9f2a8c10d4e5b771a0324f9c8810de442a7b6c5519ef002b8a3c41d7e209f11a  {{module}}-core-linux-amd64\n4a9b1e22d8c7f003c1d2e3f4a5b6c7d8e9f00112233445566778899aabbccdde  corpus-blocks-rev{{rev}}.json\na7c2e9f1b408d3316e5a7c9f0123b456d789e0a1b2c3d4e5f60718293a4b5c6d  pricing.yaml\nc4d5e6f7a8b90123456789abcdef0123456789abcdef0123456789abcdef0123  config.yaml",
+      "tokens": {
+        "o200k": 195,
+        "claude": 214,
+        "sp": 224
+      }
+    },
+    {
+      "id": "txt_ss_sockets_01",
+      "kind": "text",
+      "category": "network",
+      "title": "Socket Table Snapshot (ss -tulnp)",
+      "body": "Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process\ntcp   LISTEN 0      8192   0.0.0.0:443         0.0.0.0:*         users:((\"nginx\",pid=1842,fd=7))\ntcp   LISTEN 0      4096   10.42.18.10:5432    0.0.0.0:*         users:((\"postgres\",pid=4012,fd=6))\ntcp   LISTEN 0      4096   127.0.0.1:6379      0.0.0.0:*         users:((\"redis-server\",pid=1482,fd=8))\ntcp   LISTEN 0      128    127.0.0.1:9090      0.0.0.0:*         users:((\"{{module}}-core\",pid=1204,fd=9))",
+      "tokens": {
+        "o200k": 212,
+        "claude": 233,
+        "sp": 243
+      }
+    },
+    {
+      "id": "txt_sysctl_dump_15",
+      "kind": "text",
+      "category": "network",
+      "title": "Active sysctl Values",
+      "body": "net.core.somaxconn = 8192\nnet.core.rmem_max = 16777216\nnet.core.wmem_max = 16777216\nnet.ipv4.tcp_congestion_control = bbr\nnet.ipv4.tcp_fastopen = 3\nnet.ipv4.tcp_syncookies = 1\nkernel.randomize_va_space = 2\nkernel.kptr_restrict = 2\nfs.file-max = 2097152",
+      "tokens": {
+        "o200k": 96,
+        "claude": 105,
+        "sp": 110
+      }
+    },
+    {
+      "id": "txt_systemd_list_06",
+      "kind": "text",
+      "category": "config",
+      "title": "systemd Active Units Table",
+      "body": "UNIT                        LOAD   ACTIVE SUB     DESCRIPTION\n{{module}}-agent.service    loaded active running Nectar Telemetry Sidecar\nnginx.service               loaded active running High Performance Web Server\npostgresql@16-main.service  loaded active running PostgreSQL Cluster 16-main\nredis-server.service        loaded active running Advanced key-value store\nvault-agent.service         loaded active running HashiCorp Vault Agent",
+      "tokens": {
+        "o200k": 78,
+        "claude": 85,
+        "sp": 89
+      }
+    },
+    {
+      "id": "yaml_alertmanager_05",
+      "kind": "yaml",
+      "category": "observability",
+      "title": "Alertmanager Routing Tree",
+      "body": "route:\n  group_by: [alertname, cluster, service]\n  group_wait: 30s\n  group_interval: 5m\n  repeat_interval: 4h\n  receiver: sre-pager\n  routes:\n    - matchers: [severity=\"critical\", module=\"{{module}}\"]\n      receiver: oncall-escalation\n      continue: false\n    - matchers: [severity=\"warning\"]\n      receiver: slack-ops-feed",
+      "tokens": {
+        "o200k": 94,
+        "claude": 103,
+        "sp": 108
+      }
+    },
+    {
+      "id": "yaml_ansible_task_14",
+      "kind": "yaml",
+      "category": "config",
+      "title": "Ansible Hardening Play",
+      "body": "name: Harden SSH and sysctl on {{hostname}}\nhosts: {{cluster}}\nbecome: true\ntasks:\n  - name: Apply sysctl tuning\n    ansible.posix.sysctl:\n      name: net.ipv4.tcp_syncookies\n      value: \"1\"\n      state: present\n  - name: Validate sshd configuration\n    ansible.builtin.command: sshd -t\n    changed_when: false",
+      "tokens": {
+        "o200k": 89,
+        "claude": 97,
+        "sp": 102
+      }
+    },
+    {
+      "id": "yaml_backup_schedule_20",
+      "kind": "yaml",
+      "category": "storage",
+      "title": "Velero Backup Schedule",
+      "body": "apiVersion: velero.io/v1\nkind: Schedule\nmetadata:\n  name: nightly-{{module}}-backup\n  namespace: velero\nspec:\n  schedule: \"0 3 * * *\"\n  template:\n    includedNamespaces: [prod-core, prod-db]\n    ttl: 720h0m0s\n    snapshotVolumes: true\n    storageLocation: aws-us-east-2-kms\n    labelSelector:\n      matchLabels: { tier: critical }",
+      "tokens": {
+        "o200k": 101,
+        "claude": 111,
+        "sp": 116
+      }
+    },
+    {
+      "id": "yaml_compose_stack_10",
+      "kind": "yaml",
+      "category": "k8s",
+      "title": "Docker Compose Service Block",
+      "body": "services:\n  {{module}}-worker:\n    image: registry.internal.local/{{module}}:v{{rev}}\n    read_only: true\n    restart: unless-stopped\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    mem_limit: 512m\n    pids_limit: 256\n    environment:\n      NODE_ENV: production\n      LOG_FORMAT: json\n      CLUSTER_ID: {{cluster}}",
+      "tokens": {
+        "o200k": 94,
+        "claude": 103,
+        "sp": 108
+      }
+    },
+    {
+      "id": "yaml_gha_workflow_11",
+      "kind": "yaml",
+      "category": "api",
+      "title": "CI/CD Release Workflow",
+      "body": "name: release-{{module}}\n\"on\":\n  push:\n    tags: [\"v*.*.*\"]\npermissions:\n  contents: read\n  id-token: write\njobs:\n  build-and-sign:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - run: go test -race -count=1 ./internal/...\n      - run: govulncheck ./...\n      - run: cosign sign --yes registry.internal.local/{{module}}@sha256:9f2a8c",
+      "tokens": {
+        "o200k": 117,
+        "claude": 128,
+        "sp": 134
+      }
+    },
+    {
+      "id": "yaml_helm_values_07",
+      "kind": "yaml",
+      "category": "k8s",
+      "title": "Helm Values Override",
+      "body": "global:\n  cluster: {{cluster}}\n  imageRegistry: registry.internal.local\n  tlsMode: STRICT\nautoscaling:\n  enabled: true\n  minReplicas: 4\n  maxReplicas: 24\n  targetCPUUtilizationPercentage: 65\npodDisruptionBudget:\n  enabled: true\n  minAvailable: 3\nserviceAccount:\n  create: true\n  name: {{module}}-workload-sa",
+      "tokens": {
+        "o200k": 91,
+        "claude": 100,
+        "sp": 104
+      }
+    },
+    {
+      "id": "yaml_istio_vs_12",
+      "kind": "yaml",
+      "category": "network",
+      "title": "Istio VirtualService Canary Split",
+      "body": "apiVersion: networking.istio.io/v1beta1\nkind: VirtualService\nmetadata:\n  name: {{module}}-canary\nspec:\n  hosts: [\"{{module}}.svc.internal.local\"]\n  http:\n    - route:\n        - destination: { host: {{module}}, subset: stable }\n          weight: 90\n        - destination: { host: {{module}}, subset: v{{rev}} }\n          weight: 10\n      retries: { attempts: 2, perTryTimeout: 200ms }",
+      "tokens": {
+        "o200k": 111,
+        "claude": 122,
+        "sp": 127
+      }
+    },
+    {
+      "id": "yaml_k8s_cronjob_09",
+      "kind": "yaml",
+      "category": "storage",
+      "title": "Kubernetes Snapshot CronJob",
+      "body": "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: {{module}}-wal-verify\n  namespace: prod-ops\nspec:\n  schedule: \"*/30 * * * *\"\n  concurrencyPolicy: Forbid\n  successfulJobsHistoryLimit: 3\n  failedJobsHistoryLimit: 5\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          restartPolicy: OnFailure\n          containers:\n            - name: verify\n              image: registry.internal.local/wal-tools:2.8.1\n              args: [\"--cluster={{cluster}}\", \"--ref={{ref_id}}\"]",
+      "tokens": {
+        "o200k": 132,
+        "claude": 145,
+        "sp": 151
+      }
+    },
+    {
+      "id": "yaml_k8s_deploy_01",
+      "kind": "yaml",
+      "category": "k8s",
+      "title": "Kubernetes Deployment Manifest",
+      "body": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{module}}-api\n  namespace: prod-core\n  labels:\n    app.kubernetes.io/name: {{module}}\n    app.kubernetes.io/version: \"v{{rev}}.4\"\nspec:\n  replicas: 6\n  strategy:\n    type: RollingUpdate\n    rollingUpdate: { maxSurge: 2, maxUnavailable: 0 }\n  template:\n    spec:\n      serviceAccountName: {{module}}-sa\n      containers:\n        - name: server\n          image: registry.internal.local/{{module}}:v{{rev}}.4\n          ports: [{ containerPort: 9443, name: grpc }]\n          resources:\n            requests: { cpu: 500m, memory: 1Gi }\n            limits: { cpu: 2000m, memory: 3Gi }",
+      "tokens": {
+        "o200k": 185,
+        "claude": 203,
+        "sp": 212
+      }
+    },
+    {
+      "id": "yaml_k8s_hpa_18",
+      "kind": "yaml",
+      "category": "k8s",
+      "title": "HorizontalPodAutoscaler Spec",
+      "body": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: {{module}}-hpa\n  namespace: prod-core\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: {{module}}-api\n  minReplicas: 4\n  maxReplicas: 32\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target: { type: Utilization, averageUtilization: 60 }",
+      "tokens": {
+        "o200k": 111,
+        "claude": 122,
+        "sp": 127
+      }
+    },
+    {
+      "id": "yaml_k8s_ingress_08",
+      "kind": "yaml",
+      "category": "network",
+      "title": "Kubernetes Ingress Route",
+      "body": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: {{module}}-edge\n  annotations:\n    nginx.ingress.kubernetes.io/ssl-redirect: \"true\"\n    nginx.ingress.kubernetes.io/limit-rps: \"120\"\nspec:\n  ingressClassName: envoy-internal\n  tls:\n    - hosts: [\"{{hostname}}\"]\n      secretName: tls-{{module}}-prod\n  rules:\n    - host: {{hostname}}\n      http:\n        paths:\n          - { path: /v3/{{module}}, pathType: Prefix, backend: { service: { name: {{module}}-api, port: { number: 9443 } } } }",
+      "tokens": {
+        "o200k": 153,
+        "claude": 168,
+        "sp": 175
+      }
+    },
+    {
+      "id": "yaml_k8s_netpol_02",
+      "kind": "yaml",
+      "category": "network",
+      "title": "Kubernetes NetworkPolicy",
+      "body": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: allow-{{module}}-egress\n  namespace: prod-core\nspec:\n  podSelector:\n    matchLabels: { app: {{module}} }\n  policyTypes: [Ingress, Egress]\n  ingress:\n    - from:\n        - namespaceSelector: { matchLabels: { role: ingress } }\n      ports: [{ protocol: TCP, port: 9443 }]\n  egress:\n    - to:\n        - ipBlock: { cidr: 10.42.0.0/16, except: [169.254.169.254/32] }\n      ports: [{ protocol: TCP, port: 5432 }, { protocol: TCP, port: 6379 }]",
+      "tokens": {
+        "o200k": 166,
+        "claude": 182,
+        "sp": 190
+      }
+    },
+    {
+      "id": "yaml_k8s_rbac_13",
+      "kind": "yaml",
+      "category": "iam",
+      "title": "Kubernetes ClusterRoleBinding",
+      "body": "apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: {{module}}-reader\nrules:\n  - apiGroups: [\"\"]\n    resources: [pods, services, endpoints, configmaps]\n    verbs: [get, list, watch]\n  - apiGroups: [apps]\n    resources: [deployments, statefulsets]\n    verbs: [get, list]",
+      "tokens": {
+        "o200k": 89,
+        "claude": 97,
+        "sp": 102
+      }
+    },
+    {
+      "id": "yaml_k8s_stateful_03",
+      "kind": "yaml",
+      "category": "db",
+      "title": "Kubernetes StatefulSet DB Shard",
+      "body": "apiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: pg-{{module}}-shard\n  namespace: prod-db\nspec:\n  serviceName: pg-{{module}}-headless\n  replicas: 3\n  volumeClaimTemplates:\n    - metadata: { name: pgdata }\n      spec:\n        accessModes: [ReadWriteOnce]\n        storageClassName: gp3-kms-enc\n        resources: { requests: { storage: 250Gi } }",
+      "tokens": {
+        "o200k": 106,
+        "claude": 116,
+        "sp": 121
+      }
+    },
+    {
+      "id": "yaml_openapi_spec_06",
+      "kind": "yaml",
+      "category": "api",
+      "title": "OpenAPI 3.1 Path Fragment",
+      "body": "openapi: \"3.1.0\"\npaths:\n  /v3/{{module}}/records/{id}:\n    get:\n      operationId: getRecord_{{module}}\n      summary: Fetch versioned record metadata\n      parameters:\n        - { name: id, in: path, required: true, schema: { type: string } }\n      responses:\n        \"200\": { description: OK }\n        \"404\": { description: Not Found }\n        \"429\": { description: Rate Limited }",
+      "tokens": {
+        "o200k": 105,
+        "claude": 115,
+        "sp": 120
+      }
+    },
+    {
+      "id": "yaml_otel_pipeline_15",
+      "kind": "yaml",
+      "category": "observability",
+      "title": "OpenTelemetry Collector Pipeline",
+      "body": "receivers:\n  otlp:\n    protocols:\n      grpc: { endpoint: \"0.0.0.0:4317\" }\nprocessors:\n  batch:\n    timeout: 5s\n    send_batch_size: 1024\n  memory_limiter:\n    limit_mib: 512\n    spike_limit_mib: 128\nexporters:\n  otlphttp/vlogs:\n    endpoint: \"http://victorialogs:9428/insert/opentelemetry\"\nservice:\n  pipelines:\n    logs: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlphttp/vlogs] }",
+      "tokens": {
+        "o200k": 136,
+        "claude": 149,
+        "sp": 156
+      }
+    },
+    {
+      "id": "yaml_prom_rules_17",
+      "kind": "yaml",
+      "category": "observability",
+      "title": "Prometheus Recording Rules",
+      "body": "groups:\n  - name: {{module}}_sli_rules\n    interval: 30s\n    rules:\n      - record: job:{{module}}_error_ratio:rate5m\n        expr: sum(rate(http_requests_total{code=~\"5..\",svc=\"{{module}}\"}[5m])) / sum(rate(http_requests_total{svc=\"{{module}}\"}[5m]))\n      - record: job:{{module}}_p99_latency:rate5m\n        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{svc=\"{{module}}\"}[5m])) by (le))",
+      "tokens": {
+        "o200k": 132,
+        "claude": 145,
+        "sp": 151
+      }
+    },
+    {
+      "id": "yaml_prom_scrape_04",
+      "kind": "yaml",
+      "category": "observability",
+      "title": "Prometheus Scrape Job",
+      "body": "job_name: \"nectar-{{module}}\"\nscrape_interval: 15s\nscrape_timeout: 8s\nmetrics_path: /metrics\nscheme: https\ntls_config:\n  ca_file: /etc/ssl/mesh/ca.pem\n  insecure_skip_verify: false\nstatic_configs:\n  - targets: [\"{{hostname}}:9090\", \"{{ip}}:9090\"]\n    labels:\n      cluster: \"{{cluster}}\"\n      module: \"{{module}}\"",
+      "tokens": {
+        "o200k": 99,
+        "claude": 108,
+        "sp": 113
+      }
+    },
+    {
+      "id": "yaml_traefik_mw_19",
+      "kind": "yaml",
+      "category": "network",
+      "title": "Traefik Security Middleware",
+      "body": "http:\n  middlewares:\n    {{module}}-sec-headers:\n      headers:\n        stsSeconds: 63072000\n        stsIncludeSubdomains: true\n        contentTypeNosniff: true\n        frameDeny: true\n        customResponseHeaders:\n          X-Robots-Tag: \"noindex, nofollow, noarchive\"\n          X-Trace-Ref: \"{{id}}\"",
+      "tokens": {
+        "o200k": 84,
+        "claude": 92,
+        "sp": 96
+      }
+    },
+    {
+      "id": "yaml_vault_policy_16",
+      "kind": "yaml",
+      "category": "secrets",
+      "title": "Vault Agent Template Spec",
+      "body": "vault_agent:\n  address: \"https://vault.sec.internal.local:8200\"\n  auto_auth:\n    method: kubernetes\n    role: \"{{module}}-prod-role\"\n  templates:\n    - source: \"/etc/vault/templates/app.env.ctmpl\"\n      destination: \"/run/secrets/{{module}}.env\"\n      perms: \"0400\"\n      command: \"kill -HUP 1\"",
+      "tokens": {
+        "o200k": 86,
+        "claude": 94,
+        "sp": 98
+      }
+    }
+  ]
+}

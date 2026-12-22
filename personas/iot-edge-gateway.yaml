@@ -1,0 +1,33 @@
+name: iot-edge-gateway
+description: Embedded Linux edge router gateway exposing admin HTTP, Telnet CLI, ADB, Modbus TCP, and SNMP.
+os_name: Embedded Linux 5.4 (OpenWrt)
+uname: "Linux gw-edge-01 5.4.238 #0 SMP Wed Apr 10 08:12:41 2024 mips GNU/Linux"
+ssh_server_version: "SSH-2.0-dropbear_2022.83"
+nginx_version: "uhttpd/2023-06-25"
+vfs_profile: router
+hostname_prefixes:
+  - gw-edge
+  - router-dc
+  - iot-hub
+  - net-gw
+  - edge-cpe
+domains:
+  - lan.site-ops.net
+  - edge.fieldnet.internal
+  - cpe.telemetry-gw.org
+  - mgmt.iotnode.local
+allowed_modules:
+  - http
+  - telnet
+  - adb
+  - modbus
+  - snmp
+  - ui
+default_ports:
+  http: 8080
+  https: 8443
+  telnet: 2323
+  adb: 5555
+  modbus: 5020
+  snmp: 1610
+  ui: 9090

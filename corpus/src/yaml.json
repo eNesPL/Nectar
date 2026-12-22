@@ -1,0 +1,142 @@
+[
+  {
+    "id": "yaml_k8s_deploy_01",
+    "kind": "yaml",
+    "category": "k8s",
+    "title": "Kubernetes Deployment Manifest",
+    "body": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{module}}-api\n  namespace: prod-core\n  labels:\n    app.kubernetes.io/name: {{module}}\n    app.kubernetes.io/version: \"v{{rev}}.4\"\nspec:\n  replicas: 6\n  strategy:\n    type: RollingUpdate\n    rollingUpdate: { maxSurge: 2, maxUnavailable: 0 }\n  template:\n    spec:\n      serviceAccountName: {{module}}-sa\n      containers:\n        - name: server\n          image: registry.internal.local/{{module}}:v{{rev}}.4\n          ports: [{ containerPort: 9443, name: grpc }]\n          resources:\n            requests: { cpu: 500m, memory: 1Gi }\n            limits: { cpu: 2000m, memory: 3Gi }"
+  },
+  {
+    "id": "yaml_k8s_netpol_02",
+    "kind": "yaml",
+    "category": "network",
+    "title": "Kubernetes NetworkPolicy",
+    "body": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: allow-{{module}}-egress\n  namespace: prod-core\nspec:\n  podSelector:\n    matchLabels: { app: {{module}} }\n  policyTypes: [Ingress, Egress]\n  ingress:\n    - from:\n        - namespaceSelector: { matchLabels: { role: ingress } }\n      ports: [{ protocol: TCP, port: 9443 }]\n  egress:\n    - to:\n        - ipBlock: { cidr: 10.42.0.0/16, except: [169.254.169.254/32] }\n      ports: [{ protocol: TCP, port: 5432 }, { protocol: TCP, port: 6379 }]"
+  },
+  {
+    "id": "yaml_k8s_stateful_03",
+    "kind": "yaml",
+    "category": "db",
+    "title": "Kubernetes StatefulSet DB Shard",
+    "body": "apiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: pg-{{module}}-shard\n  namespace: prod-db\nspec:\n  serviceName: pg-{{module}}-headless\n  replicas: 3\n  volumeClaimTemplates:\n    - metadata: { name: pgdata }\n      spec:\n        accessModes: [ReadWriteOnce]\n        storageClassName: gp3-kms-enc\n        resources: { requests: { storage: 250Gi } }"
+  },
+  {
+    "id": "yaml_prom_scrape_04",
+    "kind": "yaml",
+    "category": "observability",
+    "title": "Prometheus Scrape Job",
+    "body": "job_name: \"nectar-{{module}}\"\nscrape_interval: 15s\nscrape_timeout: 8s\nmetrics_path: /metrics\nscheme: https\ntls_config:\n  ca_file: /etc/ssl/mesh/ca.pem\n  insecure_skip_verify: false\nstatic_configs:\n  - targets: [\"{{hostname}}:9090\", \"{{ip}}:9090\"]\n    labels:\n      cluster: \"{{cluster}}\"\n      module: \"{{module}}\""
+  },
+  {
+    "id": "yaml_alertmanager_05",
+    "kind": "yaml",
+    "category": "observability",
+    "title": "Alertmanager Routing Tree",
+    "body": "route:\n  group_by: [alertname, cluster, service]\n  group_wait: 30s\n  group_interval: 5m\n  repeat_interval: 4h\n  receiver: sre-pager\n  routes:\n    - matchers: [severity=\"critical\", module=\"{{module}}\"]\n      receiver: oncall-escalation\n      continue: false\n    - matchers: [severity=\"warning\"]\n      receiver: slack-ops-feed"
+  },
+  {
+    "id": "yaml_openapi_spec_06",
+    "kind": "yaml",
+    "category": "api",
+    "title": "OpenAPI 3.1 Path Fragment",
+    "body": "openapi: \"3.1.0\"\npaths:\n  /v3/{{module}}/records/{id}:\n    get:\n      operationId: getRecord_{{module}}\n      summary: Fetch versioned record metadata\n      parameters:\n        - { name: id, in: path, required: true, schema: { type: string } }\n      responses:\n        \"200\": { description: OK }\n        \"404\": { description: Not Found }\n        \"429\": { description: Rate Limited }"
+  },
+  {
+    "id": "yaml_helm_values_07",
+    "kind": "yaml",
+    "category": "k8s",
+    "title": "Helm Values Override",
+    "body": "global:\n  cluster: {{cluster}}\n  imageRegistry: registry.internal.local\n  tlsMode: STRICT\nautoscaling:\n  enabled: true\n  minReplicas: 4\n  maxReplicas: 24\n  targetCPUUtilizationPercentage: 65\npodDisruptionBudget:\n  enabled: true\n  minAvailable: 3\nserviceAccount:\n  create: true\n  name: {{module}}-workload-sa"
+  },
+  {
+    "id": "yaml_k8s_ingress_08",
+    "kind": "yaml",
+    "category": "network",
+    "title": "Kubernetes Ingress Route",
+    "body": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: {{module}}-edge\n  annotations:\n    nginx.ingress.kubernetes.io/ssl-redirect: \"true\"\n    nginx.ingress.kubernetes.io/limit-rps: \"120\"\nspec:\n  ingressClassName: envoy-internal\n  tls:\n    - hosts: [\"{{hostname}}\"]\n      secretName: tls-{{module}}-prod\n  rules:\n    - host: {{hostname}}\n      http:\n        paths:\n          - { path: /v3/{{module}}, pathType: Prefix, backend: { service: { name: {{module}}-api, port: { number: 9443 } } } }"
+  },
+  {
+    "id": "yaml_k8s_cronjob_09",
+    "kind": "yaml",
+    "category": "storage",
+    "title": "Kubernetes Snapshot CronJob",
+    "body": "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: {{module}}-wal-verify\n  namespace: prod-ops\nspec:\n  schedule: \"*/30 * * * *\"\n  concurrencyPolicy: Forbid\n  successfulJobsHistoryLimit: 3\n  failedJobsHistoryLimit: 5\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          restartPolicy: OnFailure\n          containers:\n            - name: verify\n              image: registry.internal.local/wal-tools:2.8.1\n              args: [\"--cluster={{cluster}}\", \"--ref={{ref_id}}\"]"
+  },
+  {
+    "id": "yaml_compose_stack_10",
+    "kind": "yaml",
+    "category": "k8s",
+    "title": "Docker Compose Service Block",
+    "body": "services:\n  {{module}}-worker:\n    image: registry.internal.local/{{module}}:v{{rev}}\n    read_only: true\n    restart: unless-stopped\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    mem_limit: 512m\n    pids_limit: 256\n    environment:\n      NODE_ENV: production\n      LOG_FORMAT: json\n      CLUSTER_ID: {{cluster}}"
+  },
+  {
+    "id": "yaml_gha_workflow_11",
+    "kind": "yaml",
+    "category": "api",
+    "title": "CI/CD Release Workflow",
+    "body": "name: release-{{module}}\n\"on\":\n  push:\n    tags: [\"v*.*.*\"]\npermissions:\n  contents: read\n  id-token: write\njobs:\n  build-and-sign:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - run: go test -race -count=1 ./internal/...\n      - run: govulncheck ./...\n      - run: cosign sign --yes registry.internal.local/{{module}}@sha256:9f2a8c"
+  },
+  {
+    "id": "yaml_istio_vs_12",
+    "kind": "yaml",
+    "category": "network",
+    "title": "Istio VirtualService Canary Split",
+    "body": "apiVersion: networking.istio.io/v1beta1\nkind: VirtualService\nmetadata:\n  name: {{module}}-canary\nspec:\n  hosts: [\"{{module}}.svc.internal.local\"]\n  http:\n    - route:\n        - destination: { host: {{module}}, subset: stable }\n          weight: 90\n        - destination: { host: {{module}}, subset: v{{rev}} }\n          weight: 10\n      retries: { attempts: 2, perTryTimeout: 200ms }"
+  },
+  {
+    "id": "yaml_k8s_rbac_13",
+    "kind": "yaml",
+    "category": "iam",
+    "title": "Kubernetes ClusterRoleBinding",
+    "body": "apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: {{module}}-reader\nrules:\n  - apiGroups: [\"\"]\n    resources: [pods, services, endpoints, configmaps]\n    verbs: [get, list, watch]\n  - apiGroups: [apps]\n    resources: [deployments, statefulsets]\n    verbs: [get, list]"
+  },
+  {
+    "id": "yaml_ansible_task_14",
+    "kind": "yaml",
+    "category": "config",
+    "title": "Ansible Hardening Play",
+    "body": "name: Harden SSH and sysctl on {{hostname}}\nhosts: {{cluster}}\nbecome: true\ntasks:\n  - name: Apply sysctl tuning\n    ansible.posix.sysctl:\n      name: net.ipv4.tcp_syncookies\n      value: \"1\"\n      state: present\n  - name: Validate sshd configuration\n    ansible.builtin.command: sshd -t\n    changed_when: false"
+  },
+  {
+    "id": "yaml_otel_pipeline_15",
+    "kind": "yaml",
+    "category": "observability",
+    "title": "OpenTelemetry Collector Pipeline",
+    "body": "receivers:\n  otlp:\n    protocols:\n      grpc: { endpoint: \"0.0.0.0:4317\" }\nprocessors:\n  batch:\n    timeout: 5s\n    send_batch_size: 1024\n  memory_limiter:\n    limit_mib: 512\n    spike_limit_mib: 128\nexporters:\n  otlphttp/vlogs:\n    endpoint: \"http://victorialogs:9428/insert/opentelemetry\"\nservice:\n  pipelines:\n    logs: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlphttp/vlogs] }"
+  },
+  {
+    "id": "yaml_vault_policy_16",
+    "kind": "yaml",
+    "category": "secrets",
+    "title": "Vault Agent Template Spec",
+    "body": "vault_agent:\n  address: \"https://vault.sec.internal.local:8200\"\n  auto_auth:\n    method: kubernetes\n    role: \"{{module}}-prod-role\"\n  templates:\n    - source: \"/etc/vault/templates/app.env.ctmpl\"\n      destination: \"/run/secrets/{{module}}.env\"\n      perms: \"0400\"\n      command: \"kill -HUP 1\""
+  },
+  {
+    "id": "yaml_prom_rules_17",
+    "kind": "yaml",
+    "category": "observability",
+    "title": "Prometheus Recording Rules",
+    "body": "groups:\n  - name: {{module}}_sli_rules\n    interval: 30s\n    rules:\n      - record: job:{{module}}_error_ratio:rate5m\n        expr: sum(rate(http_requests_total{code=~\"5..\",svc=\"{{module}}\"}[5m])) / sum(rate(http_requests_total{svc=\"{{module}}\"}[5m]))\n      - record: job:{{module}}_p99_latency:rate5m\n        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{svc=\"{{module}}\"}[5m])) by (le))"
+  },
+  {
+    "id": "yaml_k8s_hpa_18",
+    "kind": "yaml",
+    "category": "k8s",
+    "title": "HorizontalPodAutoscaler Spec",
+    "body": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: {{module}}-hpa\n  namespace: prod-core\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: {{module}}-api\n  minReplicas: 4\n  maxReplicas: 32\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target: { type: Utilization, averageUtilization: 60 }"
+  },
+  {
+    "id": "yaml_traefik_mw_19",
+    "kind": "yaml",
+    "category": "network",
+    "title": "Traefik Security Middleware",
+    "body": "http:\n  middlewares:\n    {{module}}-sec-headers:\n      headers:\n        stsSeconds: 63072000\n        stsIncludeSubdomains: true\n        contentTypeNosniff: true\n        frameDeny: true\n        customResponseHeaders:\n          X-Robots-Tag: \"noindex, nofollow, noarchive\"\n          X-Trace-Ref: \"{{id}}\""
+  },
+  {
+    "id": "yaml_backup_schedule_20",
+    "kind": "yaml",
+    "category": "storage",
+    "title": "Velero Backup Schedule",
+    "body": "apiVersion: velero.io/v1\nkind: Schedule\nmetadata:\n  name: nightly-{{module}}-backup\n  namespace: velero\nspec:\n  schedule: \"0 3 * * *\"\n  template:\n    includedNamespaces: [prod-core, prod-db]\n    ttl: 720h0m0s\n    snapshotVolumes: true\n    storageLocation: aws-us-east-2-kms\n    labelSelector:\n      matchLabels: { tier: critical }"
+  }
+]

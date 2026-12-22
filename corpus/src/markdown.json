@@ -1,0 +1,142 @@
+[
+  {
+    "id": "md_runbook_failover_01",
+    "kind": "markdown",
+    "category": "incident",
+    "title": "Database Primary Failover Runbook",
+    "body": "## Runbook: PostgreSQL Primary Failover (`{{id}}`)\n\n**Scope:** cluster `{{cluster}}`, service `{{module}}`, rev `{{rev}}`.\n\n1. Verify replica lag `< 100ms` via `patronictl -c /etc/patroni.yml list`.\n2. Drain PgBouncer pool: `PAUSE prod_billing;` on `pg-shard-router:6432`.\n3. Promote standby candidate and record WAL LSN in ledger `{{uuid}}`.\n4. Cross-check downstream exception matrix: [{{ref_id}}]({{ref_path}}).\n5. Resume writes and verify `sli_wal_commit_lag` for 10m."
+  },
+  {
+    "id": "md_adr_tokens_02",
+    "kind": "markdown",
+    "category": "api",
+    "title": "ADR: Dual-Secret HMAC Rotation",
+    "body": "## ADR-{{rev}}: Dual-Secret HMAC Rotation\n\n- **Status:** Accepted (`{{ts}}`)\n- **Owner:** Platform Security (`{{user}}`)\n- **Context:** Rotating `SERVER_SECRET` instantaneously invalidates active labyrinth links and honey-cred correlation IDs.\n- **Decision:** Keep `current` and `previous` secrets loaded simultaneously for the 30-day retention window.\n- **Consequences:** Zero correlation gaps during rolling restarts; see [audit reference {{ref_id}}]({{ref_path}})."
+  },
+  {
+    "id": "md_postmortem_03",
+    "kind": "markdown",
+    "category": "incident",
+    "title": "Postmortem Summary: Pool Saturation",
+    "body": "## Postmortem Summary — `{{module}}` Pool Saturation\n\n| Field | Value |\n| :--- | :--- |\n| Incident ID | `INC-2026-4812` |\n| Duration | `12m 14s` |\n| Host | `{{hostname}}` |\n| Root Cause | Missing statement timeout on batch query `idx_ledger_tenant_ts` |\n| Action Item | Enforce `statement_timeout = '5s'` & circuit-breaker alert (`{{ref_id}}`) |"
+  },
+  {
+    "id": "md_k8s_triage_04",
+    "kind": "markdown",
+    "category": "k8s",
+    "title": "CrashLoopBackOff Triage Guide",
+    "body": "## Kubernetes Triage: `{{module}}-api`\n\n```bash\nkubectl -n prod-core describe pod -l app={{module}}\nkubectl -n prod-core logs -l app={{module}} --previous --tail=200\nkubectl -n prod-core get events --sort-by='.lastTimestamp' | tail -n 30\n```\n\nCommon causes: CSI Vault secret lease expiry (`ERR_4201_LEASE_EXPIRED`), cgroup memory limit hit (`384Mi`), or readiness probe timeout against `10.42.88.10:8200`."
+  },
+  {
+    "id": "md_migration_guide_05",
+    "kind": "markdown",
+    "category": "db",
+    "title": "Zero-Downtime Schema Migration Guide",
+    "body": "## Schema Migration Guide — Rev {{rev}}\n\nFollow expand-and-contract steps for `prod_billing_ledger`:\n\n- **Phase 1 (Expand):** Add nullable column `metadata_v3 JSONB` with default `NULL`.\n- **Phase 2 (Dual-Write):** Enable trigger `trg_ledger_v3_shadow` and verify row parity.\n- **Phase 3 (Backfill):** Run throttled worker (`batch=500`, `sleep=100ms`).\n- **Phase 4 (Cutover):** Flip flag `ff_{{module}}_v3_routing=100`; keep rollback view for 72h. Ref: [{{ref_id}}]({{ref_path}})."
+  },
+  {
+    "id": "md_escalation_06",
+    "kind": "markdown",
+    "category": "incident",
+    "title": "On-Call Escalation Matrix",
+    "body": "## Escalation Matrix (`{{cluster}}`)\n\n| Severity | Response SLA | Primary | Secondary | Channel |\n| :--- | :--- | :--- | :--- | :--- |\n| SEV-1 | 5 min | SRE Lead | VP Infra | `#inc-sev1` |\n| SEV-2 | 15 min | `{{module}}` On-Call | Core Platform | `#oncall-core` |\n| SEV-3 | 2 hours | Team Triage | Ticket Queue | `#ops-triage` |"
+  },
+  {
+    "id": "md_tls_rotation_07",
+    "kind": "markdown",
+    "category": "tls",
+    "title": "mTLS CA Rotation Procedure",
+    "body": "## Internal Mesh CA Rotation (`{{id}}`)\n\n1. Stage new intermediate CA certificate in `pki_int_mesh/v2` with 90-day overlap.\n2. Push dual-root bundle to `{{hostname}}` and confirm Envoy `sds_update_success` counter increments.\n3. Verify `ja4` probe matches `edge-strict-v4` (`TLS_AES_256_GCM_SHA384`).\n4. Record certificate serial `4F:92:A1:C0:77:03:E8:1B` in [compliance log]({{ref_path}})."
+  },
+  {
+    "id": "md_sec_audit_08",
+    "kind": "markdown",
+    "category": "iam",
+    "title": "Security Audit Finding Note",
+    "body": "## Security Review Finding `FND-{{rev}}-8821`\n\n- **Asset:** `Deployment/prod-core/{{module}}-worker`\n- **Control:** `CIS-K8S-5.2.6`\n- **Observation:** Container spec inherits default seccomp profile instead of explicit `RuntimeDefault`.\n- **Remediation:** Patch `securityContext.allowPrivilegeEscalation: false` and `readOnlyRootFilesystem: true` before next release window."
+  },
+  {
+    "id": "md_redis_tuning_09",
+    "kind": "markdown",
+    "category": "db",
+    "title": "Redis Eviction & Latency Notes",
+    "body": "## Redis Cluster Tuning Notes\n\nObserved on `{{cluster}}` (`used_memory=4.0GiB / 8.0GiB`, `ops/sec=14.8k`):\n\n- Keep `maxmemory-policy allkeys-lfu` for rate-limit and session shards.\n- Disable blocking `KEYS *` in application clients; use `SCAN` with `COUNT 200`.\n- Alert when `rdb_bgsave_in_progress` exceeds `180s` or fork CoW exceeds `128MB`."
+  },
+  {
+    "id": "md_api_deprecation_10",
+    "kind": "markdown",
+    "category": "api",
+    "title": "Internal API Deprecation Notice",
+    "body": "## API Deprecation: `/v2/{{module}}/*`\n\nEndpoints under `/v2/{{module}}` reach EOL on `2027-01-31`. Migrate callers to `/v3/{{module}}/tokens/introspect` with header `x-request-id` (UUIDv4) and mTLS SPIFFE identity. Legacy responses include header `Sunset: Sun, 31 Jan 2027 00:00:00 GMT` and link [{{ref_id}}]({{ref_path}})."
+  },
+  {
+    "id": "md_backup_restore_11",
+    "kind": "markdown",
+    "category": "storage",
+    "title": "Disaster Recovery Restore Checklist",
+    "body": "## DR Restore Verification (`{{cluster}}`)\n\n- [x] Pull latest KMS-encrypted snapshot `snap_{{uuid}}`\n- [x] Verify SHA-256 digest matches manifest `4a9b1e22d8c7f003`\n- [ ] Replay WAL segments up to LSN `1A/F4209800`\n- [ ] Validate row counts across `shard_00..shard_03`\n- [ ] Sign off RTO target (`< 18m`) with SRE lead"
+  },
+  {
+    "id": "md_network_bgp_12",
+    "kind": "markdown",
+    "category": "network",
+    "title": "BGP Peering Maintenance Runbook",
+    "body": "## Edge BGP Drain Procedure\n\nBefore upgrading firmware on `{{hostname}}`:\n\n1. Apply route-map `DRAIN-PREPEND-3` to neighbor `AS64512`.\n2. Confirm outbound traffic drops below `50 Mbps` over 5 minutes.\n3. Verify ECMP convergence across DC4 spine switches.\n4. Restore baseline MED values and archive `show ip bgp summary`."
+  },
+  {
+    "id": "md_vault_seal_13",
+    "kind": "markdown",
+    "category": "secrets",
+    "title": "Vault Unseal & Lease Renewal Notes",
+    "body": "## Vault Operations Note (`{{id}}`)\n\nActive mount: `secret/data/prod/{{module}}` (`kv-v2`, `cas_required=true`).\n\n- Default lease TTL: `1h` (max `24h`).\n- Auto-auth role: `{{module}}-prod-role` via projected Kubernetes ServiceAccount JWT.\n- Emergency break-glass requires 3-of-5 Shamir shares stored offline in hardware HSM envelopes."
+  },
+  {
+    "id": "md_canary_deploy_14",
+    "kind": "markdown",
+    "category": "k8s",
+    "title": "Canary Rollout Gate Criteria",
+    "body": "## Canary Release Gates (`rev {{rev}}`)\n\n| Metric | Threshold | Window | Action |\n| :--- | :--- | :--- | :--- |\n| HTTP 5xx ratio | `< 0.25%` | 10m | auto-rollback |\n| gRPC p99 latency | `< 220ms` | 10m | pause-rollout |\n| Memory RSS | `< 80% limit` | 15m | page-oncall |\n| Telemetry drop rate | `== 0` | 5m | hold-canary |"
+  },
+  {
+    "id": "md_llm_ops_15",
+    "kind": "markdown",
+    "category": "k8s",
+    "title": "GPU Inference Runbook",
+    "body": "## Inference Fleet Operations — `{{cluster}}`\n\nModel `deepseek-r1:70b` runs on `gpu-pool-c3` (8x A100-80GB, `tensor_parallel=4`).\n\n- Watch `kv_cache_usage_ratio`; preempt low-priority batch jobs above `0.90`.\n- Keep prompt audit logs encrypted in `s3://inference-audit-{{cluster}}/` for 30 days.\n- Reference benchmark doc: [{{ref_id}}]({{ref_path}})."
+  },
+  {
+    "id": "md_slo_review_16",
+    "kind": "markdown",
+    "category": "observability",
+    "title": "Weekly Error Budget Review",
+    "body": "## Error Budget Summary — `{{module}}`\n\n- **Window:** Rolling 30d ending `{{ts}}`\n- **Availability:** `99.962%` (target `99.950%`, remaining budget `24%`)\n- **Top Contributor:** Transient TLS handshake resets during edge reload (`14:02Z`)\n- **Freeze Status:** Releases permitted with standard canary gates."
+  },
+  {
+    "id": "md_iam_access_17",
+    "kind": "markdown",
+    "category": "iam",
+    "title": "Quarterly Access Review Notes",
+    "body": "## IAM Access Certification (`rev {{rev}}`)\n\nReviewed service accounts for namespace `prod-core`:\n\n- `svc_deploy_ci`: scoped to `get,list,patch` from `10.42.0.0/16`.\n- `svc_backup_wal`: read-only WAL streaming with mTLS client cert verification.\n- Revoked stale token binding `tok_0x3c91a4` tied to decommissioned host `old-worker-07`."
+  },
+  {
+    "id": "md_dns_split_18",
+    "kind": "markdown",
+    "category": "network",
+    "title": "Split-Horizon DNS Troubleshooting",
+    "body": "## DNS Troubleshooting (`internal.local`)\n\n```bash\ndig @10.42.0.2 {{module}}.svc.internal.local A +short\ndig @10.42.0.2 _grpc._tcp.{{module}}.internal.local SRV +short\n```\n\nExpected TTL is `30s` (A) and `60s` (SRV). If `NXDOMAIN` persists, reload zone serial `2026101409` on CoreDNS leader."
+  },
+  {
+    "id": "md_hardening_19",
+    "kind": "markdown",
+    "category": "config",
+    "title": "Container Runtime Hardening Checklist",
+    "body": "## Container Hardening Baseline\n\n- Base image: `gcr.io/distroless/static-debian12:nonroot` (no shell binaries).\n- Root filesystem mounted `read_only: true`; writable volume only on `/data`.\n- `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, `pids_limit: 256`.\n- Zero outbound egress from core container; webhooks routed via isolated sidecar."
+  },
+  {
+    "id": "md_pagination_note_20",
+    "kind": "markdown",
+    "category": "api",
+    "title": "Cross-Reference Ledger Index",
+    "body": "## Cross-Reference Snapshot (`{{id}}`)\n\n- **Pagination:** Strona {{page}} z {{pages}}\n- **Host:** `{{hostname}}` (`{{ip}}`)\n- **Trace UUID:** `{{uuid}}`\n- **Next Revision:** [{{ref_id}}]({{ref_path}})\n- **Operator:** `{{user}}`"
+  }
+]

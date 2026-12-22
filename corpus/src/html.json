@@ -1,0 +1,142 @@
+[
+  {
+    "id": "html_param_matrix_01",
+    "kind": "html",
+    "category": "auth",
+    "title": "Token Validation Parameter Matrix",
+    "body": "<section id=\"{{id}}\"><h2>Token Validation Matrix — {{module}} (Rev {{rev}})</h2><p>Canonical enforcement table for <code>{{id}}</code> on host <code>{{hostname}}</code>. Cross-reference exception ledger at <a href=\"{{ref_path}}\" rel=\"nofollow\">{{ref_id}}</a>.</p><table><thead><tr><th>param_key</th><th>type</th><th>default</th><th>bounds</th><th>reload_mode</th></tr></thead><tbody><tr><td><code>jwt_clock_skew_sec</code></td><td>uint16</td><td>45</td><td>0..300</td><td>hot_sighup</td></tr><tr><td><code>jwks_refresh_jitter_ms</code></td><td>uint32</td><td>12500</td><td>1000..60000</td><td>hot_watch</td></tr><tr><td><code>oidc_pkce_entropy_bits</code></td><td>uint16</td><td>256</td><td>128..512</td><td>cold_restart</td></tr><tr><td><code>hmac_kid_rotation_hrs</code></td><td>uint32</td><td>168</td><td>24..720</td><td>dual_window</td></tr><tr><td><code>session_replay_bloom_mb</code></td><td>uint16</td><td>64</td><td>16..512</td><td>hot_alloc</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_sli_slo_02",
+    "kind": "html",
+    "category": "observability",
+    "title": "Service Level Objective Definitions",
+    "body": "<section id=\"{{id}}\"><h2>SLO Burn Budget — {{module}}</h2><p>Alert windows evaluated every 30s in cluster <code>{{cluster}}</code>. Escalation matrix: <a href=\"{{ref_path}}\" rel=\"nofollow\">{{ref_id}}</a>.</p><table><thead><tr><th>sli_id</th><th>target_pct</th><th>window</th><th>fast_burn_thr</th><th>page_channel</th></tr></thead><tbody><tr><td><code>sli_grpc_avail_p99</code></td><td>99.95%</td><td>30d</td><td>14.4x / 1h</td><td>#oncall-core</td></tr><tr><td><code>sli_auth_p99_latency</code></td><td>99.90%</td><td>7d</td><td>6.0x / 6h</td><td>#oncall-iam</td></tr><tr><td><code>sli_wal_commit_lag</code></td><td>99.99%</td><td>30d</td><td>10.0x / 30m</td><td>#oncall-db</td></tr><tr><td><code>sli_ingest_drop_rate</code></td><td>99.85%</td><td>14d</td><td>8.2x / 2h</td><td>#oncall-edge</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_api_catalog_03",
+    "kind": "html",
+    "category": "api",
+    "title": "Internal gRPC & REST Endpoint Catalog",
+    "body": "<section id=\"{{id}}\"><h2>Internal Control-Plane Endpoints</h2><table><thead><tr><th>method</th><th>route</th><th>auth_scope</th><th>rate_limit</th><th>timeout_ms</th></tr></thead><tbody><tr><td>POST</td><td><code>/v3/{{module}}/tokens/introspect</code></td><td><code>iam:read:claims</code></td><td>2400/s</td><td>250</td></tr><tr><td>GET</td><td><code>/v3/{{module}}/ledger/checkpoints</code></td><td><code>ledger:audit:ro</code></td><td>600/s</td><td>800</td></tr><tr><td>PUT</td><td><code>/v3/{{module}}/policies/binding</code></td><td><code>rbac:write:prod</code></td><td>120/s</td><td>1500</td></tr><tr><td>POST</td><td><code>/v3/{{module}}/vault/lease/renew</code></td><td><code>vault:lease:ext</code></td><td>900/s</td><td>400</td></tr><tr><td>DELETE</td><td><code>/v3/{{module}}/sessions/revoke</code></td><td><code>secops:kill</code></td><td>450/s</td><td>300</td></tr></tbody></table><p>Audit trace ID: <code>{{uuid}}</code> | Node: <code>{{hostname}}</code>.</p></section>"
+  },
+  {
+    "id": "html_iam_matrix_04",
+    "kind": "html",
+    "category": "iam",
+    "title": "RBAC Capability Matrix",
+    "body": "<section id=\"{{id}}\"><h2>RBAC Principal Permissions — Rev {{rev}}</h2><table><thead><tr><th>principal</th><th>namespace</th><th>verbs</th><th>cidr_allow</th><th>mfa_policy</th></tr></thead><tbody><tr><td><code>svc_deploy_ci</code></td><td><code>prod-core</code></td><td>get,list,patch</td><td><code>10.42.0.0/16</code></td><td>mtls_spiffe</td></tr><tr><td><code>svc_backup_wal</code></td><td><code>prod-pg</code></td><td>get,stream</td><td><code>10.48.12.0/24</code></td><td>webauthn_breakglass</td></tr><tr><td><code>role_sre_ro</code></td><td><code>*</code></td><td>get,list,watch</td><td><code>10.200.4.0/22</code></td><td>sso_fido2</td></tr><tr><td><code>role_vault_sync</code></td><td><code>prod-secrets</code></td><td>read,renew</td><td><code>10.42.88.0/24</code></td><td>mtls_spiffe</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_error_codes_05",
+    "kind": "html",
+    "category": "api",
+    "title": "Canonical Error Code Registry",
+    "body": "<section id=\"{{id}}\"><h2>Error Code Taxonomy (<code>{{module}}</code>)</h2><dl><dt><code>ERR_4201_LEASE_EXPIRED</code></dt><dd>HTTP 409 / gRPC <code>FAILED_PRECONDITION</code>. Retry after jittered backoff 250ms–1200ms; verify monotonic clock drift &lt; 120ms.</dd><dt><code>ERR_4309_QUORUM_STALE</code></dt><dd>HTTP 503 / gRPC <code>UNAVAILABLE</code>. Raft leader epoch mismatch detected; drain read replicas and inspect <code>raft_term_delta</code>.</dd><dt><code>ERR_4412_POLICY_DENY_CAP</code></dt><dd>HTTP 403 / gRPC <code>PERMISSION_DENIED</code>. Signed capability token missing claim <code>tenant_shard_id</code> or revoked via CRL <code>{{ref_id}}</code>.</dd><dt><code>ERR_4588_SCHEMA_CHECKSUM</code></dt><dd>HTTP 422 / gRPC <code>INVALID_ARGUMENT</code>. Protobuf descriptor SHA-256 mismatch against registry pin <code>0x8a4f2c91</code>.</dd></dl></section>"
+  },
+  {
+    "id": "html_tls_cipher_06",
+    "kind": "html",
+    "category": "tls",
+    "title": "TLS 1.3 & mTLS Profile Compliance",
+    "body": "<section id=\"{{id}}\"><h2>Cipher Suite &amp; Certificate Pinning</h2><table><thead><tr><th>profile</th><th>protocol</th><th>ciphers</th><th>ocsp_staple</th><th>hsts_max_age</th></tr></thead><tbody><tr><td><code>edge-strict-v4</code></td><td>TLSv1.3</td><td><code>TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256</code></td><td>must_staple</td><td>63072000</td></tr><tr><td><code>mesh-mtls-v2</code></td><td>TLSv1.3</td><td><code>TLS_AES_128_GCM_SHA256</code></td><td>spiffe_crl</td><td>0</td></tr><tr><td><code>legacy-partner</code></td><td>TLSv1.2</td><td><code>ECDHE-ECDSA-AES256-GCM-SHA384</code></td><td>soft_fail</td><td>31536000</td></tr></tbody></table><p>CA bundle serial: <code>4F:92:A1:C0:77:03:E8:1B</code>, refreshed at <code>{{ts}}</code>.</p></section>"
+  },
+  {
+    "id": "html_db_shards_07",
+    "kind": "html",
+    "category": "db",
+    "title": "PostgreSQL Shard Topology",
+    "body": "<section id=\"{{id}}\"><h2>Logical Shard Map — <code>prod_billing_ledger</code></h2><table><thead><tr><th>shard_id</th><th>hash_range</th><th>primary_az</th><th>replica_lag_ms</th><th>pgbouncer_pool</th></tr></thead><tbody><tr><td><code>shard_00</code></td><td><code>0x0000..0x3fff</code></td><td>us-east-2a</td><td>4.2</td><td>txn:180/250</td></tr><tr><td><code>shard_01</code></td><td><code>0x4000..0x7fff</code></td><td>us-east-2b</td><td>6.8</td><td>txn:195/250</td></tr><tr><td><code>shard_02</code></td><td><code>0x8000..0xbfff</code></td><td>us-east-2c</td><td>3.1</td><td>txn:164/250</td></tr><tr><td><code>shard_03</code></td><td><code>0xc000..0xffff</code></td><td>us-east-2a</td><td>11.5</td><td>txn:210/250</td></tr></tbody></table><p>WAL archive bucket: <code>s3://wal-archive-{{cluster}}/pg16/</code>. See failover checklist <a href=\"{{ref_path}}\" rel=\"nofollow\">{{ref_id}}</a>.</p></section>"
+  },
+  {
+    "id": "html_k8s_limits_08",
+    "kind": "html",
+    "category": "k8s",
+    "title": "Kubernetes Workload Resource Quotas",
+    "body": "<section id=\"{{id}}\"><h2>Namespace Resource Profiles — {{cluster}}</h2><table><thead><tr><th>workload</th><th>replicas</th><th>cpu_req/lim</th><th>mem_req/lim</th><th>pdb_min</th></tr></thead><tbody><tr><td><code>{{module}}-api</code></td><td>6</td><td>500m / 2000m</td><td>1Gi / 3Gi</td><td>4</td></tr><tr><td><code>{{module}}-worker</code></td><td>12</td><td>750m / 3000m</td><td>2Gi / 6Gi</td><td>8</td></tr><tr><td><code>envoy-ingress</code></td><td>4</td><td>1000m / 4000m</td><td>1Gi / 2Gi</td><td>3</td></tr><tr><td><code>otel-collector</code></td><td>3</td><td>250m / 1000m</td><td>512Mi / 1536Mi</td><td>2</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_migration_notes_09",
+    "kind": "html",
+    "category": "incident",
+    "title": "Schema Migration Cutover Notes",
+    "body": "<section id=\"{{id}}\"><h2>Migration Cutover Checklist (Rev {{rev}})</h2><ol><li>Freeze DDL lock queue via <code>ALTER SYSTEM SET lock_timeout = '3s'</code> on <code>{{hostname}}</code>.</li><li>Verify dual-write trigger <code>trg_ledger_v3_shadow</code> lag &lt; 500 rows for 15 consecutive minutes.</li><li>Snapshot checkpoint SHA-256 and store lease ref <code>{{uuid}}</code> in audit table <code>migration_epochs</code>.</li><li>Promote shadow read flag <code>ff_{{module}}_v3_read=100</code> in 5% canary increments.</li><li>Retain rollback view <code>v2_compat_ledger</code> for 72h; see <a href=\"{{ref_path}}\" rel=\"nofollow\">{{ref_id}}</a>.</li></ol></section>"
+  },
+  {
+    "id": "html_network_acl_10",
+    "kind": "html",
+    "category": "network",
+    "title": "Inter-Zone Firewall Matrix",
+    "body": "<section id=\"{{id}}\"><h2>East-West Network Policy — {{module}}</h2><table><thead><tr><th>src_zone</th><th>dst_zone</th><th>port_proto</th><th>action</th><th>rule_hash</th></tr></thead><tbody><tr><td><code>dmz-edge</code></td><td><code>app-mesh</code></td><td>8443/tcp</td><td>ALLOW_MTLS</td><td><code>0x1f88e2</code></td></tr><tr><td><code>app-mesh</code></td><td><code>data-pg</code></td><td>5432/tcp</td><td>ALLOW_SCRAM</td><td><code>0x7c04b9</code></td></tr><tr><td><code>app-mesh</code></td><td><code>cache-redis</code></td><td>6379/tcp</td><td>ALLOW_ACL</td><td><code>0x3a99d1</code></td></tr><tr><td><code>mgmt-bastion</code></td><td><code>*</code></td><td>22/tcp</td><td>ALLOW_CERT</td><td><code>0x9e12a0</code></td></tr><tr><td><code>*</code></td><td><code>169.254.169.254</code></td><td>80/tcp</td><td>DENY_IMDSV1</td><td><code>0xff001c</code></td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_kafka_topics_11",
+    "kind": "html",
+    "category": "storage",
+    "title": "Event Bus Partition Registry",
+    "body": "<section id=\"{{id}}\"><h2>Kafka / Redpanda Topic Specs</h2><table><thead><tr><th>topic_name</th><th>partitions</th><th>rf</th><th>retention_ms</th><th>cleanup</th></tr></thead><tbody><tr><td><code>prod.{{module}}.events.v3</code></td><td>32</td><td>3</td><td>604800000</td><td>delete</td></tr><tr><td><code>prod.audit.immutable.v2</code></td><td>16</td><td>3</td><td>2592000000</td><td>compact,delete</td></tr><tr><td><code>prod.billing.settlement</code></td><td>24</td><td>3</td><td>7776000000</td><td>compact</td></tr><tr><td><code>prod.secops.alerts.dlq</code></td><td>8</td><td>3</td><td>1209600000</td><td>delete</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_feature_flags_12",
+    "kind": "html",
+    "category": "api",
+    "title": "Feature Flag Rollout State",
+    "body": "<section id=\"{{id}}\"><h2>Flag Evaluation Snapshot — <code>{{ts}}</code></h2><table><thead><tr><th>flag_key</th><th>owner</th><th>pct</th><th>variant</th><th>killswitch</th></tr></thead><tbody><tr><td><code>ff_{{module}}_async_batch</code></td><td>core-plat</td><td>40%</td><td><code>batched_v2</code></td><td>ready</td></tr><tr><td><code>ff_strict_csrf_double</code></td><td>appsec</td><td>100%</td><td><code>enforce</code></td><td>locked</td></tr><tr><td><code>ff_pg_read_hedging</code></td><td>data-eng</td><td>15%</td><td><code>hedge_40ms</code></td><td>ready</td></tr><tr><td><code>ff_llm_guardrail_scan</code></td><td>ai-safety</td><td>85%</td><td><code>balanced_r3</code></td><td>ready</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_incident_timeline_13",
+    "kind": "html",
+    "category": "incident",
+    "title": "Postmortem Timeline Fragment",
+    "body": "<section id=\"{{id}}\"><h2>Incident Timeline — INC-2026-4812</h2><table><thead><tr><th>utc_time</th><th>component</th><th>event_summary</th><th>actor</th></tr></thead><tbody><tr><td><code>14:02:11Z</code></td><td>envoy-edge</td><td>Elevated 503 rate (4.8%) on <code>/{{module}}/v3</code></td><td>alertmanager</td></tr><tr><td><code>14:05:44Z</code></td><td>pg-shard-02</td><td>Connection pool saturation 250/250 active</td><td>sre-oncall</td></tr><tr><td><code>14:08:19Z</code></td><td>redis-ratelimit</td><td>Fallback circuit breaker tripped to fail-open</td><td>autoscaler</td></tr><tr><td><code>14:14:03Z</code></td><td>{{hostname}}</td><td>Rolled back canary <code>rev-{{rev}}</code>; latency recovered</td><td>{{user}}</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_vault_mounts_14",
+    "kind": "html",
+    "category": "secrets",
+    "title": "Secrets Engine Mount Inventory",
+    "body": "<section id=\"{{id}}\"><h2>Vault Secret Mounts &amp; Lease TTLs</h2><table><thead><tr><th>mount_path</th><th>engine</th><th>default_ttl</th><th>max_ttl</th><th>seal_wrap</th></tr></thead><tbody><tr><td><code>secret/data/prod/{{module}}</code></td><td>kv-v2</td><td>1h</td><td>24h</td><td>true</td></tr><tr><td><code>database/creds/pg-ro</code></td><td>database</td><td>30m</td><td>4h</td><td>false</td></tr><tr><td><code>pki_int_mesh/issue/svc</code></td><td>pki</td><td>12h</td><td>72h</td><td>true</td></tr><tr><td><code>transit/keys/pii-envelope</code></td><td>transit</td><td>rot:30d</td><td>rot:90d</td><td>true</td></tr></tbody></table><p>Audit device ref: <code>{{ref_id}}</code> | Trace: <code>{{uuid}}</code>.</p></section>"
+  },
+  {
+    "id": "html_dns_records_15",
+    "kind": "html",
+    "category": "network",
+    "title": "Internal Service Discovery Records",
+    "body": "<section id=\"{{id}}\"><h2>Split-Horizon DNS Zone <code>internal.local</code></h2><table><thead><tr><th>rr_name</th><th>type</th><th>ttl</th><th>target</th></tr></thead><tbody><tr><td><code>{{module}}.svc.internal.local</code></td><td>A</td><td>30</td><td><code>{{ip}}</code></td></tr><tr><td><code>_grpc._tcp.{{module}}.internal.local</code></td><td>SRV</td><td>60</td><td><code>10 50 9443 {{hostname}}</code></td></tr><tr><td><code>pg-rw.data.internal.local</code></td><td>CNAME</td><td>15</td><td><code>patroni-lead-02.us-east-2.internal.local</code></td></tr><tr><td><code>vault.sec.internal.local</code></td><td>A</td><td>30</td><td><code>10.42.88.10</code></td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_backup_policy_16",
+    "kind": "html",
+    "category": "storage",
+    "title": "Snapshot Retention & Restore SLA",
+    "body": "<section id=\"{{id}}\"><h2>Backup Matrix — {{cluster}}</h2><table><thead><tr><th>asset</th><th>schedule</th><th>rpo</th><th>rto</th><th>encryption</th></tr></thead><tbody><tr><td><code>pg_primary_wal</code></td><td>continuous+15m</td><td>60s</td><td>18m</td><td>AES-256-GCM/KMS</td></tr><tr><td><code>etcd_raft_snap</code></td><td>0 */1 * * *</td><td>1h</td><td>10m</td><td>age-x25519</td></tr><tr><td><code>vault_raft_snap</code></td><td>0 */2 * * *</td><td>2h</td><td>12m</td><td>shamir-3-of-5</td></tr><tr><td><code>redis_rdb_aof</code></td><td>everysec/15m</td><td>1s</td><td>5m</td><td>SSE-KMS</td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_gpu_pool_17",
+    "kind": "html",
+    "category": "k8s",
+    "title": "Inference Node Pool Allocation",
+    "body": "<section id=\"{{id}}\"><h2>GPU Inference Fleet — <code>{{cluster}}</code></h2><table><thead><tr><th>pool_name</th><th>accel_type</th><th>vram_gb</th><th>model_served</th><th>kv_cache_util</th></tr></thead><tbody><tr><td><code>gpu-pool-a1</code></td><td>8x H100-SXM5</td><td>640</td><td><code>llama3.3-70b-fp8</code></td><td>82.4%</td></tr><tr><td><code>gpu-pool-b2</code></td><td>4x L40S</td><td>192</td><td><code>qwen2.5-coder-32b-awq</code></td><td>67.1%</td></tr><tr><td><code>gpu-pool-c3</code></td><td>8x A100-80GB</td><td>640</td><td><code>deepseek-r1-70b-int4</code></td><td>91.0%</td></tr></tbody></table><p>Scheduler queue depth: 18 pending batches, ref <a href=\"{{ref_path}}\" rel=\"nofollow\">{{ref_id}}</a>.</p></section>"
+  },
+  {
+    "id": "html_dependency_graph_18",
+    "kind": "html",
+    "category": "api",
+    "title": "Upstream Dependency Health",
+    "body": "<section id=\"{{id}}\"><h2>Service Dependency Graph — <code>{{module}}</code></h2><pre><code>edge-envoy (h2/tls1.3) -&gt; {{module}}-gateway:9443\n  |-&gt; identity-broker:8443   [timeout=250ms, retry=1, cb=closed]\n  |-&gt; policy-opa:8181        [timeout=80ms,  cache=ttl:15s]\n  |-&gt; pg-shard-router:6432   [pool=txn:200,  sslmode=verify-full]\n  |-&gt; redis-cluster:6379     [resp3,         read_from=replica]\n  `- &gt; otel-collector:4317   [grpc,          batch=512]</code></pre></section>"
+  },
+  {
+    "id": "html_audit_controls_19",
+    "kind": "html",
+    "category": "iam",
+    "title": "SOC2 / ISO27001 Control Evidence Map",
+    "body": "<section id=\"{{id}}\"><h2>Compliance Control Mapping — Rev {{rev}}</h2><table><thead><tr><th>control_id</th><th>owner_team</th><th>evidence_source</th><th>status</th><th>last_verified</th></tr></thead><tbody><tr><td><code>CC6.1-LOGICAL</code></td><td>iam-eng</td><td><code>vault_audit_jsonl</code></td><td>PASS</td><td><code>2026-10-01</code></td></tr><tr><td><code>CC6.7-TRANSIT</code></td><td>net-sec</td><td><code>envoy_tls_probe</code></td><td>PASS</td><td><code>2026-10-05</code></td></tr><tr><td><code>CC7.2-ANOMALY</code></td><td>secops</td><td><code>siem_rule_pack_v9</code></td><td>PASS</td><td><code>2026-10-10</code></td></tr><tr><td><code>CC8.1-CHANGE</code></td><td>rel-eng</td><td><code>gitops_signed_tags</code></td><td>PASS</td><td><code>2026-10-12</code></td></tr></tbody></table></section>"
+  },
+  {
+    "id": "html_rate_limit_20",
+    "kind": "html",
+    "category": "network",
+    "title": "Adaptive Rate Limiter Tiers",
+    "body": "<section id=\"{{id}}\"><h2>Token-Bucket Tiers — Edge Gateway</h2><table><thead><tr><th>tier_id</th><th>burst</th><th>sustained_rps</th><th>penalty_sec</th><th>header_key</th></tr></thead><tbody><tr><td><code>anon_public</code></td><td>40</td><td>8</td><td>120</td><td><code>x-client-ja4</code></td></tr><tr><td><code>api_partner</code></td><td>400</td><td>120</td><td>30</td><td><code>x-api-key-id</code></td></tr><tr><td><code>svc_internal</code></td><td>5000</td><td>2000</td><td>0</td><td><code>spiffe-uri</code></td></tr><tr><td><code>crawler_trap</code></td><td>4</td><td>0.5</td><td>900</td><td><code>x-canary-id</code></td></tr></tbody></table><p>Pagination ref: Strona {{page}} z {{pages}} | Cursor <code>{{uuid}}</code>.</p></section>"
+  }
+]

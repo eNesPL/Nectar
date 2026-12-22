@@ -1,0 +1,142 @@
+[
+  {
+    "id": "cfg_nginx_server_01",
+    "kind": "config",
+    "category": "network",
+    "title": "Nginx Reverse Proxy Server Block",
+    "body": "upstream {{module}}_backend {\n    least_conn;\n    server 10.42.18.11:9443 max_fails=3 fail_timeout=15s;\n    server 10.42.18.12:9443 max_fails=3 fail_timeout=15s;\n    keepalive 64;\n}\nserver {\n    listen 443 ssl http2;\n    server_name {{hostname}};\n    ssl_protocols TLSv1.3;\n    ssl_prefer_server_ciphers off;\n    add_header X-Robots-Tag \"noindex, nofollow, noarchive\" always;\n    location /v3/{{module}}/ {\n        proxy_pass http://{{module}}_backend;\n        proxy_set_header X-Request-ID $request_id;\n        proxy_read_timeout 30s;\n    }\n}"
+  },
+  {
+    "id": "cfg_postgres_conf_02",
+    "kind": "config",
+    "category": "db",
+    "title": "PostgreSQL Tuning Parameters",
+    "body": "# {{id}} - postgresql.conf fragment ({{cluster}})\nlisten_addresses = '10.42.18.10'\nmax_connections = 300\nshared_buffers = 8GB\neffective_cache_size = 24GB\nwork_mem = 16MB\nmaintenance_work_mem = 1GB\nwal_level = replica\nmax_wal_size = 8GB\nmin_wal_size = 2GB\ncheckpoint_completion_target = 0.9\nlog_min_duration_statement = 500\nssl = on\nssl_min_protocol_version = 'TLSv1.3'\npassword_encryption = 'scram-sha-256'"
+  },
+  {
+    "id": "cfg_pg_hba_03",
+    "kind": "config",
+    "category": "db",
+    "title": "PostgreSQL pg_hba.conf Rules",
+    "body": "# TYPE  DATABASE        USER            ADDRESS                 METHOD\nlocal   all             postgres                                peer\nhostssl prod_billing    {{user}}        10.42.0.0/16            scram-sha-256\nhostssl prod_billing    svc_backup_wal  10.48.12.0/24           cert clientcert=verify-full\nhostssl replication     repl_svc        10.42.19.0/24           scram-sha-256\nhost    all             all             0.0.0.0/0               reject"
+  },
+  {
+    "id": "cfg_redis_conf_04",
+    "kind": "config",
+    "category": "db",
+    "title": "Redis Hardened Configuration",
+    "body": "# {{id}} - redis.conf\nbind 127.0.0.1 {{ip}}\nport 6379\nprotected-mode yes\nmaxmemory 8gb\nmaxmemory-policy allkeys-lfu\nappendonly yes\nappendfsync everysec\nrename-command FLUSHALL \"\"\nrename-command CONFIG \"_CONFIG_{{rev}}_RESTRICTED\"\nrename-command MODULE \"\"\nrequirepass {{password}}\naclfile /etc/redis/users.acl"
+  },
+  {
+    "id": "cfg_sshd_05",
+    "kind": "config",
+    "category": "auth",
+    "title": "OpenSSH Daemon Hardening",
+    "body": "# {{id}} - /etc/ssh/sshd_config.d/10-hardening.conf\nPort 22\nProtocol 2\nPermitRootLogin prohibit-password\nPasswordAuthentication no\nPubkeyAuthentication yes\nAuthenticationMethods publickey\nMaxAuthTries 4\nLoginGraceTime 30\nAllowUsers {{user}} sre_oncall\nKexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512\nCiphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com\nClientAliveInterval 300\nClientAliveCountMax 2"
+  },
+  {
+    "id": "cfg_systemd_06",
+    "kind": "config",
+    "category": "config",
+    "title": "systemd Hardened Service Unit",
+    "body": "[Unit]\nDescription={{module}} core daemon (rev {{rev}})\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=notify\nUser={{user}}\nGroup={{user}}\nExecStart=/usr/local/bin/{{module}}-core --config /etc/{{module}}/config.yaml\nRestart=on-failure\nRestartSec=5s\nNoNewPrivileges=true\nProtectSystem=strict\nProtectHome=true\nPrivateTmp=true\nReadWritePaths=/var/lib/{{module}}\nMemoryMax=384M\nTasksMax=256\n\n[Install]\nWantedBy=multi-user.target"
+  },
+  {
+    "id": "cfg_sysctl_07",
+    "kind": "config",
+    "category": "network",
+    "title": "Linux Kernel sysctl Tuning",
+    "body": "# {{id}} - /etc/sysctl.d/99-prod-net.conf\nnet.core.somaxconn = 8192\nnet.core.netdev_max_backlog = 16384\nnet.ipv4.tcp_syncookies = 1\nnet.ipv4.tcp_max_syn_backlog = 8192\nnet.ipv4.tcp_tw_reuse = 1\nnet.ipv4.tcp_fin_timeout = 15\nnet.ipv4.ip_local_port_range = 16384 65535\nnet.ipv4.conf.all.rp_filter = 1\nkernel.kptr_restrict = 2\nkernel.dmesg_restrict = 1\nvm.swappiness = 10"
+  },
+  {
+    "id": "cfg_haproxy_08",
+    "kind": "config",
+    "category": "network",
+    "title": "HAProxy Frontend/Backend Config",
+    "body": "frontend fe_tls\n    bind *:443 ssl crt /etc/ssl/private/mesh.pem alpn h2,http/1.1\n    mode http\n    timeout client 30s\n    acl is_{{module}} path_beg /v3/{{module}}\n    use_backend be_{{module}} if is_{{module}}\n    default_backend be_labyrinth\n\nbackend be_{{module}}\n    mode http\n    balance roundrobin\n    option httpchk GET /healthz\n    server srv01 10.42.18.11:9443 check ssl verify required ca-file /etc/ssl/mesh/ca.pem\n    server srv02 10.42.18.12:9443 check ssl verify required ca-file /etc/ssl/mesh/ca.pem"
+  },
+  {
+    "id": "cfg_nftables_09",
+    "kind": "config",
+    "category": "network",
+    "title": "nftables Firewall Ruleset",
+    "body": "# {{id}} - /etc/nftables.conf\ntable inet filter {\n    chain input {\n        type filter hook input priority 0; policy drop;\n        iif \"lo\" accept\n        ct state established,related accept\n        tcp dport { 22, 80, 443 } ct state new limit rate 60/minute accept\n        ip saddr 10.42.0.0/16 tcp dport { 5432, 6379, 9090 } accept\n    }\n    chain output {\n        type filter hook output priority 0; policy drop;\n        oif \"lo\" accept\n        ct state established,related accept\n    }\n}"
+  },
+  {
+    "id": "cfg_coredns_10",
+    "kind": "config",
+    "category": "network",
+    "title": "CoreDNS Corefile Block",
+    "body": "internal.local:53 {\n    errors\n    health :8080\n    ready :8181\n    log\n    prometheus :9153\n    cache 30\n    loop\n    reload\n    loadbalance\n    file /etc/coredns/zones/internal.local.db internal.local\n    forward . 10.42.0.2 10.42.0.3 {\n        max_concurrent 1000\n    }\n}"
+  },
+  {
+    "id": "cfg_mysql_cnf_11",
+    "kind": "config",
+    "category": "db",
+    "title": "MySQL InnoDB Server Config",
+    "body": "[mysqld]\n# {{id}} ({{hostname}})\nbind-address = {{ip}}\nport = 3306\ninnodb_buffer_pool_size = 12G\ninnodb_log_file_size = 2G\ninnodb_flush_log_at_trx_commit = 1\ninnodb_flush_method = O_DIRECT\nmax_connections = 400\nserver-id = 42\nlog_bin = mysql-bin\nbinlog_format = ROW\nskip_name_resolve = ON\nrequire_secure_transport = ON"
+  },
+  {
+    "id": "cfg_env_app_12",
+    "kind": "config",
+    "category": "secrets",
+    "title": "Service Environment File (.env)",
+    "body": "# {{id}} - runtime environment (managed by vault-agent)\nAPP_NAME={{module}}-core\nAPP_ENV=production\nCLUSTER_ID={{cluster}}\nHOST_NODE={{hostname}}\nDB_HOST=pg-rw.data.internal.local\nDB_PORT=5432\nDB_USER={{user}}\nDB_PASSWORD={{password}}\nREDIS_URL=rediss://10.42.18.22:6379/0\nVAULT_ADDR=https://vault.sec.internal.local:8200\nCANARY_TOKEN={{canary}}\nOTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317"
+  },
+  {
+    "id": "cfg_docker_daemon_13",
+    "kind": "config",
+    "category": "k8s",
+    "title": "Docker Daemon Hardened JSON",
+    "body": "{\n  \"icc\": false,\n  \"no-new-privileges\": true,\n  \"live-restore\": true,\n  \"userland-proxy\": false,\n  \"log-driver\": \"json-file\",\n  \"log-opts\": { \"max-size\": \"25m\", \"max-file\": \"4\" },\n  \"default-ulimits\": { \"nofile\": { \"Name\": \"nofile\", \"Soft\": 65536, \"Hard\": 65536 } },\n  \"metrics-addr\": \"127.0.0.1:9323\"\n}"
+  },
+  {
+    "id": "cfg_pgbouncer_14",
+    "kind": "config",
+    "category": "db",
+    "title": "PgBouncer Pool Configuration",
+    "body": "[databases]\nprod_billing = host=10.42.18.10 port=5432 dbname=prod_billing\nauth_ledger  = host=10.42.18.10 port=5432 dbname=auth_ledger\n\n[pgbouncer]\nlisten_addr = {{ip}}\nlisten_port = 6432\nauth_type = scram-sha-256\npool_mode = transaction\nmax_client_conn = 1200\ndefault_pool_size = 60\nreserve_pool_size = 15\nserver_idle_timeout = 300\nignore_startup_parameters = extra_float_digits"
+  },
+  {
+    "id": "cfg_rsyslog_15",
+    "kind": "config",
+    "category": "observability",
+    "title": "rsyslog Forwarding Rule",
+    "body": "# {{id}} - /etc/rsyslog.d/50-siem.conf\nmodule(load=\"imuxsock\")\nmodule(load=\"imjournal\" StateFile=\"imjournal.state\")\n$ActionQueueFileName siem_fwd\n$ActionQueueMaxDiskSpace 1g\n$ActionQueueSaveOnShutdown on\n$ActionQueueType LinkedList\n$ActionResumeRetryCount -1\n*.* action(type=\"omfwd\" target=\"10.42.99.10\" port=\"6514\" protocol=\"tcp\" StreamDriver=\"gtls\" StreamDriverMode=\"1\")"
+  },
+  {
+    "id": "cfg_fail2ban_16",
+    "kind": "config",
+    "category": "auth",
+    "title": "Fail2ban Jail Configuration",
+    "body": "[sshd]\nenabled = true\nport = ssh\nfilter = sshd\nbackend = systemd\nmaxretry = 5\nfindtime = 600\nbantime = 3600\nignoreip = 127.0.0.1/8 10.42.0.0/16\n\n[nginx-trap]\nenabled = true\nport = http,https\nfilter = nginx-labyrinth\nmaxretry = 3\nfindtime = 120\nbantime = 86400"
+  },
+  {
+    "id": "cfg_chrony_17",
+    "kind": "config",
+    "category": "config",
+    "title": "Chrony NTP Configuration",
+    "body": "# {{id}} - /etc/chrony/chrony.conf\npool time.internal.local iburst maxsources 4\ndriftfile /var/lib/chrony/drift\nmakestep 1.0 3\nrtcsync\nlogdir /var/log/chrony\nmaxupdateskew 100.0\nallow 10.42.0.0/16\nlocal stratum 10"
+  },
+  {
+    "id": "cfg_logrotate_18",
+    "kind": "config",
+    "category": "storage",
+    "title": "logrotate Policy Block",
+    "body": "/var/log/{{module}}/*.log {\n    daily\n    rotate 14\n    maxsize 200M\n    missingok\n    notifempty\n    compress\n    delaycompress\n    sharedscripts\n    postrotate\n        systemctl reload {{module}}-agent.service >/dev/null 2>&1 || true\n    endscript\n}"
+  },
+  {
+    "id": "cfg_pam_limits_19",
+    "kind": "config",
+    "category": "config",
+    "title": "PAM limits.conf Entries",
+    "body": "# {{id}} - /etc/security/limits.d/90-{{module}}.conf\n{{user}}   soft    nofile   65536\n{{user}}   hard    nofile   131072\n{{user}}   soft    nproc    4096\n{{user}}   hard    nproc    8192\n{{user}}   soft    memlock  unlimited\n{{user}}   hard    memlock  unlimited\n*          hard    core     0"
+  },
+  {
+    "id": "cfg_keepalived_20",
+    "kind": "config",
+    "category": "network",
+    "title": "Keepalived VRRP Configuration",
+    "body": "vrrp_instance VI_{{module}} {\n    state MASTER\n    interface eth0\n    virtual_router_id 51\n    priority 120\n    advert_int 1\n    authentication {\n        auth_type PASS\n        auth_pass vrrp_0x9f2a\n    }\n    virtual_ipaddress {\n        10.42.18.250/24 dev eth0\n    }\n}"
+  }
+]
