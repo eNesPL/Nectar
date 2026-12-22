@@ -17,7 +17,7 @@ Zamiast ciężkiego stosu ELK (8–16 GB RAM), oferuje dwa profile wdrożeniowe:
 - **Cross-Protocol Honey-Creds (`internal/honeycreds`):** unikalne poświadczenia wstrzykiwane w HTTP (`/.env`) / MCP i korelowane przy użyciu w SSH lub Redisie w jedną kampanię (kill-chain).
 - **Adaptacyjny Slow-Drip (`internal/tarpit`):** strojenie prędkości strumieni pod `stream_completion_ratio > 85%`.
 - **Dual-Path Telemetry (`internal/telemetry`):** hot path `/metrics` (Prometheus, niska kardynalność) oraz cold path przez nieblokujący ring-buffer (`drop-on-full`) do SQLite WAL (i opcjonalnie VictoriaLogs).
-- **Wbudowany Nano Web UI (`internal/ui`):** podgląd kampanii, raportów sesji, `asciicast v2` replay, `/healthz` i `/metrics` (uwierzytelnianie tokenem/Basic Auth).
+- **Wbudowany Nano Web UI (`internal/ui`):** podgląd kampanii, pełna chronologiczna historia zdarzeń i żądań scraperów (URL + query string, User-Agent, Referer, JA4/JA4H), zapytania GraphQL bez zmiennych, raporty sesji i `asciicast v2` replay, `/healthz` i `/metrics` (uwierzytelnianie tokenem/Basic Auth).
 - **Zero `os/exec` i brak egressu:** obraz końcowy `gcr.io/distroless/static-debian12:nonroot`, VFS wyłącznie w pamięci, kwarantanna uploadów w osobnym wolumenie bez wykonywania.
 
 Pełna specyfikacja architektoniczna znajduje się w [`DESIGN.md`](DESIGN.md).
