@@ -54,3 +54,12 @@ Nectar stosuje wielowarstwowe zabezpieczenia przed przypadkowym uwięzieniem zwy
 - Punkty wejścia (canaries) znajdują się wyłącznie na ścieżkach niedostępnych ze zwykłej nawigacji (`robots.txt`, `llms.txt`, `sitemap-internal.xml`, ukryte linki `aria-hidden="true"`, `tabindex="-1"`, `rel="nofollow"`).
 - Moduł HTTP obsługuje białą listę SEO (`seo_whitelist: true`) dla Googlebot/Bingbot (weryfikacja rDNS/ASN).
 - Metryka `nectar_false_positive_suspect_total` pozwala monitorować i alertować ewentualne podejrzane trafienia.
+
+
+## 6. Szczegóły historii żądań i redakcja
+
+Panel historii ruchu zapisuje metadane żądań potrzebne do rekonstrukcji przebiegu kampanii: metodę HTTP, ścieżkę i parametry URL, User-Agent, Referer, Accept, Content-Type, JA4/JA4H, rozmiar żądania, typ zdarzenia i powiązany identyfikator kampanii. Dla GraphQL zapisywane są nazwa operacji i tekst zapytania; obiekt `variables` nie jest zapisywany.
+
+Wartości parametrów o nazwach sugerujących dane uwierzytelniające (np. `token`, `api_key`, `password`, `secret`, `signature`) są zastępowane przez `[REDACTED]`. Analogiczna redakcja obejmuje query string w Referer oraz literały credentiali w tekście GraphQL. Nagłówki `Authorization`, `Cookie` i `Set-Cookie` nie są zapisywane. Dane historii są dostępne wyłącznie przez uwierzytelnione API Nano UI i podlegają retencji SQLite.
+
+**Uwaga dotycząca aktualizacji:** szczegółowe metadane są zbierane od wersji, która je wprowadza. Starsze rekordy w SQLite nie zawierają informacji, których wcześniejsza wersja nie zapisywała, więc nie da się odtworzyć z nich historycznych parametrów URL, User-Agent ani Referer.
