@@ -344,7 +344,7 @@ func redactURLQuery(raw string) string {
 	return parsed.String()
 }
 
-var graphQLSecretLiteral = regexp.MustCompile("(?i)\\b(password|passwd|secret|token|api[_-]?key|client[_-]?secret)\\s*:\\s*(\"[^\"]*\"|'[^']*'|[^\\s,})]+)")
+var graphQLSecretLiteral = regexp.MustCompile("(?i)\\b(password|passwd|secret|token|api[_-]?key|client[_-]?secret)(\\s*:\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,})]+)")
 
 func graphQLTelemetryFields(body []byte) map[string]any {
 	var payload struct {
@@ -359,7 +359,7 @@ func graphQLTelemetryFields(body []byte) map[string]any {
 		fields["graphql_operation_name"] = truncateTelemetryValue(payload.OperationName, 256)
 	}
 	if payload.Query != "" {
-		safeQuery := graphQLSecretLiteral.ReplaceAllString(payload.Query, "$1:\"[REDACTED]\"")
+		safeQuery := graphQLSecretLiteral.ReplaceAllString(payload.Query, "$1$2\"[REDACTED]\"")
 		fields["graphql_query"] = truncateTelemetryValue(safeQuery, 8192)
 	}
 	return fields
