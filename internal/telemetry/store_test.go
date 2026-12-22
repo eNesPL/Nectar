@@ -317,3 +317,50 @@ func TestVictoriaLogsPusher(t *testing.T) {
 		t.Fatalf("unexpected received events: %+v", lines)
 	}
 }
+
+
+func TestListEventsFiltersAndPaginatesCampaignHistory(t *testing.T) {
+	s, err := OpenStore(filepath.Join(t.TempDir(), "events.db"))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	err = s.WriteBatch([]Event{
+		{TS: now.Add(-3 * time.Minute), Type: "request", CampaignID: "campaign-a", Protocol: "http", Fields: map[string]any{"method": "GET", "url": "/robots.txt", "user_agent": "GPTBot"}},
+		{TS: now.Add(-2 * time.Minute), Type: "request", CampaignID: "campaign-a", Protocol: "http", Fields: map[string]any{"method": "GET", "url": "/internal-docs/?page=2", "query": "page=2"}},
+		{TS: now.Add(-1 * time.Minute), Type: "canary", CampaignID: "campaign-a", Protocol: "http", Canary: "llms_txt"},
+		{TS: now, Type: "request", CampaignID: "campaign-b", Protocol: "http", Fields: map[string]any{"method": "GET", "url": "/"}},
+	})
+	if err != nil {
+		t.Fatalf("WriteBatch: %v", err)
+	}
+
+	events, total, err := s.ListEvents("campaign-a", "", "", now.Add(-time.Hour), 10, 0)
+	if err != nil {
+		t.Fatalf("ListEvents campaign: %v", err)
+	}
+	if total != 3 || len(events) != 3 {
+		t.Fatalf("campaign history total=%d len=%d, want 3", total, len(events))
+	}
+	if events[0].Type != "canary" || events[2].Fields["url"] != "/robots.txt" {
+		t.Fatalf("unexpected chronological order or fields: %+v", events)
+	}
+
+	requests, total, err := s.ListEvents("campaign-a", "request", "internal-docs", now.Add(-time.Hour), 1, 0)
+	if err != nil {
+		t.Fatalf("ListEvents filtered: %v", err)
+	}
+	if total != 1 || len(requests) != 1 || requests[0].Fields["query"] != "page=2" {
+		t.Fatalf("unexpected filtered result total=%d events=%+v", total, requests)
+	}
+
+	page, pageTotal, err := s.ListEvents("campaign-a", "", "", now.Add(-time.Hour), 1, 1)
+	if err != nil {
+		t.Fatalf("ListEvents pagination: %v", err)
+	}
+	if pageTotal != 3 || len(page) != 1 || page[0].Type != "request" {
+		t.Fatalf("unexpected page result total=%d events=%+v", pageTotal, page)
+	}
+}
