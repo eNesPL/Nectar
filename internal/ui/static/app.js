@@ -356,7 +356,6 @@
     document.getElementById("event-type").value = "";
     state.eventOffset = 0;
     switchTab("history");
-    loadEvents();
   }
 
   function renderEventHistory() {
@@ -546,7 +545,7 @@
         el(
           "tr",
           null,
-          el("td", { class: "mono", text: c.campaign_id }),
+          el("td", null, el("button", { type: "button", class: "link-button mono", text: c.campaign_id, title: "Pokaż historię kampanii", onclick: () => openCampaignHistory(c.campaign_id) })),
           el("td", null, el("span", { class: "badge badge-actor", text: c.actor_class || "unknown" })),
           el(
             "td",
