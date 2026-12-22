@@ -3,7 +3,7 @@
 *.db-wal
 *.db-shm
 /bin/
-nectar.exe
-nectar
-config.dev.yaml
+/nectar.exe
+/nectar
+/config.dev.yaml
 
