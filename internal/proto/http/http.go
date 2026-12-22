@@ -265,7 +265,7 @@ func (m *Module) Handler() http.Handler {
 
 var sensitiveQueryKeys = map[string]struct{}{
 	"access_token": {}, "api_key": {}, "apikey": {}, "auth": {}, "authorization": {},
-	"code": {}, "credential": {}, "credentials": {}, "key": {}, "password": {},
+	"code": {}, "credential": {}, "credentials": {}, "key": {}, "password": {}, "client_secret": {}, "refresh_token": {}, "jwt": {},
 	"passwd": {}, "secret": {}, "session": {}, "signature": {}, "token": {},
 }
 
@@ -332,6 +332,24 @@ func truncateTelemetryValue(value string, max int) string {
 		return value[:max] + "[TRUNCATED]"
 	}
 	return value
+}
+
+func graphQLTelemetryFields(body []byte) map[string]any {
+	var payload struct {
+		OperationName string `json:"operationName"`
+		Query string `json:"query"`
+	}
+	if len(body) == 0 || json.Unmarshal(body, &payload) != nil {
+		return nil
+	}
+	fields := map[string]any{}
+	if payload.OperationName != "" {
+		fields["graphql_operation_name"] = truncateTelemetryValue(payload.OperationName, 256)
+	}
+	if payload.Query != "" {
+		fields["graphql_query"] = truncateTelemetryValue(payload.Query, 8192)
+	}
+	return fields
 }
 
 func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
@@ -557,6 +575,11 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		fields := requestTelemetryFields(r, reqPath, ja4, ja4h)
+		if reqPath == "/graphql" {
+			for key, value := range graphQLTelemetryFields(bodyPreview) {
+				fields[key] = value
+			}
+		}
 		if spoofedSEO {
 			fields["spoofed_seo"] = true
 		}
