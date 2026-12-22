@@ -1,0 +1,9 @@
+﻿/data/
+*.db
+*.db-wal
+*.db-shm
+/bin/
+nectar.exe
+nectar
+config.dev.yaml
+
