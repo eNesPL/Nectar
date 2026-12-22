@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nectar — Nano Web UI</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="auth-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <form id="auth-form" class="auth-card" autocomplete="off">
+      <div class="brand-row">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1 id="auth-title">Nectar Nano UI</h1>
+          <p class="muted">Anti-AI Multi-Protocol Honeypot</p>
+        </div>
+      </div>
+      <p class="auth-desc">Podaj token uwierzytelniający (plik <code>ui_token</code> lub skonfigurowany <code>auth_token_file</code>). Token jest przechowywany wyłącznie w <code>sessionStorage</code> tej karty.</p>
+      <label class="field-label" for="token-input">Token Bearer</label>
+      <input id="token-input" class="input" type="password" placeholder="Wklej token dostępu..." required>
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
+      <button type="submit" class="btn btn-primary btn-block">Odblokuj panel</button>
+    </form>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-row">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">NECTAR <span class="badge badge-subtle">nano</span></div>
+          <div class="brand-sub">Anti-AI Honeypot Telemetry &amp; Forensics</div>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Widoki panelu">
+        <button type="button" class="tab active" data-tab="overview" role="tab" aria-selected="true">Przegląd</button>
+        <button type="button" class="tab" data-tab="campaigns" role="tab" aria-selected="false">Kampanie</button>
+        <button type="button" class="tab" data-tab="sessions" role="tab" aria-selected="false">Sesje &amp; Replay</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <label class="sr-only" for="range-select">Zakres czasu</label>
+        <select id="range-select" class="select" title="Zakres raportu">
+          <option value="1h">Ostatnia 1h</option>
+          <option value="24h" selected>Ostatnie 24h</option>
+          <option value="7d">Ostatnie 7d</option>
+          <option value="30d">Ostatnie 30d</option>
+        </select>
+        <button id="refresh-btn" type="button" class="btn btn-ghost" title="Odśwież dane">Odśwież</button>
+        <span id="health-pill" class="health-pill" title="Status /healthz">● sprawdzanie</span>
+        <button id="logout-btn" type="button" class="btn btn-ghost" title="Wyczyść token">Wyloguj</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div id="status-banner" class="status-banner hidden" role="status"></div>
+
+      <!-- TAB: OVERVIEW -->
+      <section id="view-overview" class="tab-view active" aria-label="Przegląd">
+        <div class="section-head">
+          <h2>Przegląd ekonomii tokenów i aktywności</h2>
+          <span id="report-window-label" class="muted mono"></span>
+        </div>
+        <div id="kpi-grid" class="kpi-grid"></div>
+
+        <div class="split-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3>Zdarzenia wg protokołu</h3>
+            </div>
+            <div id="chart-protocols" class="bar-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>Zdarzenia wg klasy aktora</h3>
+            </div>
+            <div id="chart-actors" class="bar-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Najaktywniejsze kampanie</h3>
+            <button id="jump-campaigns-btn" type="button" class="btn btn-sm btn-ghost">Zobacz wszystkie</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Campaign ID</th>
+                  <th>Aktor</th>
+                  <th>Protokoły</th>
+                  <th class="num">Depth</th>
+                  <th class="num">Tokeny o200k (est.)</th>
+                  <th class="num">Est. USD</th>
+                  <th>Ostatnia aktywność</th>
+                </tr>
+              </thead>
+              <tbody id="overview-campaigns-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: CAMPAIGNS -->
+      <section id="view-campaigns" class="tab-view" aria-label="Kampanie">
+        <div class="section-head">
+          <h2>Kampanie i korelacja Kill-Chain</h2>
+          <div class="filter-bar">
+            <input id="campaign-filter" class="input input-sm" type="search" placeholder="Filtruj ID, protokół, aktora...">
+            <label class="checkbox-label">
+              <input id="campaign-cross-only" type="checkbox">
+              <span>Tylko cross-proto (depth ≥ 2)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Campaign ID</th>
+                  <th>Aktor</th>
+                  <th>Protokoły</th>
+                  <th class="num">Depth</th>
+                  <th class="num">Zdarzenia</th>
+                  <th class="num">o200k (est.)</th>
+                  <th class="num">claude / sp (est.)</th>
+                  <th class="num">Est. USD</th>
+                  <th>Pierwsza / Ostatnia</th>
+                </tr>
+              </thead>
+              <tbody id="campaigns-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: SESSIONS & REPLAY -->
+      <section id="view-sessions" class="tab-view" aria-label="Sesje i Replay">
+        <div class="section-head">
+          <h2>Sesje interaktywne, Executive Summary &amp; Replay</h2>
+          <div class="filter-bar">
+            <input id="session-filter" class="input input-sm" type="search" placeholder="Filtruj sesję, protokół, user, MITRE...">
+          </div>
+        </div>
+
+        <div class="sessions-layout">
+          <aside class="card session-list-card">
+            <div class="card-head">
+              <h3>Lista sesji</h3>
+              <span id="session-count" class="badge badge-subtle">0</span>
+            </div>
+            <div id="session-list" class="session-list"></div>
+          </aside>
+
+          <div id="session-detail-pane" class="session-detail-pane">
+            <div class="card empty-state">
+              <p class="muted">Wybierz sesję z listy po lewej, aby wyświetlić Executive Summary, IOCs, tagi MITRE, oś czasu komend oraz odtwarzacz asciicast v2.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Nectar Nano Web UI • Zero CDN • Embedded Go • Liczby tokenów i USD są estymowane (<code>estimated</code>)</span>
+      <span id="footer-db-size" class="mono"></span>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
