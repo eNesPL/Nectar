@@ -28,18 +28,18 @@ const (
 	comPing       byte = 0x0e
 
 	// MySQL capability flags.
-	clientLongPassword                uint32 = 0x00000001
-	clientFoundRows                   uint32 = 0x00000002
-	clientLongFlag                    uint32 = 0x00000004
-	clientConnectWithDB               uint32 = 0x00000008
-	clientProtocol41                  uint32 = 0x00000200
-	clientTransactions                uint32 = 0x00002000
-	clientSecureConnection            uint32 = 0x00008000
-	clientMultiStatements             uint32 = 0x00010000
-	clientMultiResults                uint32 = 0x00020000
-	clientPluginAuth                  uint32 = 0x00080000
-	clientPluginAuthLenencClientData  uint32 = 0x00200000
-	defaultServerCapabilities         uint32 = clientLongPassword |
+	clientLongPassword               uint32 = 0x00000001
+	clientFoundRows                  uint32 = 0x00000002
+	clientLongFlag                   uint32 = 0x00000004
+	clientConnectWithDB              uint32 = 0x00000008
+	clientProtocol41                 uint32 = 0x00000200
+	clientTransactions               uint32 = 0x00002000
+	clientSecureConnection           uint32 = 0x00008000
+	clientMultiStatements            uint32 = 0x00010000
+	clientMultiResults               uint32 = 0x00020000
+	clientPluginAuth                 uint32 = 0x00080000
+	clientPluginAuthLenencClientData uint32 = 0x00200000
+	defaultServerCapabilities        uint32 = clientLongPassword |
 		clientFoundRows |
 		clientLongFlag |
 		clientConnectWithDB |
@@ -258,7 +258,7 @@ func newPacketWriter(w io.Writer) *packetWriter {
 	return &packetWriter{bw: bufio.NewWriterSize(w, 8192)}
 }
 
-func (w *packetWriter) resetCount() { w.bytes = 0 }
+func (w *packetWriter) resetCount()  { w.bytes = 0 }
 func (w *packetWriter) count() int64 { return w.bytes }
 
 func (w *packetWriter) flush() error {

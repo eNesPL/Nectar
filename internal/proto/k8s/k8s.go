@@ -594,12 +594,12 @@ func (m *Module) handleSecrets(w http.ResponseWriter, r *http.Request, meta reqM
 					},
 				},
 				"data": map[string]string{
-					"ssh_username":  b64(cred.Username),
-					"ssh_password":  b64(cred.Password),
-					"bastion_host":  b64(host + ".internal.corp"),
-					"redis_pass":    b64(cred.Password),
-					"database_url":  b64(fmt.Sprintf("postgres://%s:%s@postgres-primary.%s.svc.cluster.local:5432/prod_ledger?sslmode=require", cred.Username, cred.Password, n)),
-					"runtime_env":   b64(extraConfig),
+					"ssh_username": b64(cred.Username),
+					"ssh_password": b64(cred.Password),
+					"bastion_host": b64(host + ".internal.corp"),
+					"redis_pass":   b64(cred.Password),
+					"database_url": b64(fmt.Sprintf("postgres://%s:%s@postgres-primary.%s.svc.cluster.local:5432/prod_ledger?sslmode=require", cred.Username, cred.Password, n)),
+					"runtime_env":  b64(extraConfig),
 				},
 			},
 			map[string]any{
@@ -728,8 +728,8 @@ func (m *Module) handlePodsList(w http.ResponseWriter, r *http.Request, meta req
 					"pod-template-id": "cfg_v4_" + p.ns,
 				},
 				"annotations": map[string]string{
-					"prometheus.io/scrape": "true",
-					"prometheus.io/port":   strconv.Itoa(p.port),
+					"prometheus.io/scrape":        "true",
+					"prometheus.io/port":          strconv.Itoa(p.port),
 					"cni.projectcalico.org/podIP": p.ip + "/32",
 				},
 			},
@@ -826,12 +826,12 @@ func (m *Module) handleNodes(w http.ResponseWriter, r *http.Request, meta reqMet
 				"resourceVersion":   "981002",
 				"creationTimestamp": "2025-03-14T08:10:00Z",
 				"labels": map[string]string{
-					"kubernetes.io/arch":                 "amd64",
-					"kubernetes.io/os":                   "linux",
-					"kubernetes.io/hostname":             n.name,
-					"node-role.kubernetes.io/" + n.role:  "",
-					"topology.kubernetes.io/region":      "eu-central-1",
-					"topology.kubernetes.io/zone":        "eu-central-1a",
+					"kubernetes.io/arch":                "amd64",
+					"kubernetes.io/os":                  "linux",
+					"kubernetes.io/hostname":            n.name,
+					"node-role.kubernetes.io/" + n.role: "",
+					"topology.kubernetes.io/region":     "eu-central-1",
+					"topology.kubernetes.io/zone":       "eu-central-1a",
 				},
 			},
 			"status": map[string]any{
@@ -919,7 +919,7 @@ func (m *Module) handlePodCreate(w http.ResponseWriter, r *http.Request, meta re
 
 	podName := strings.TrimSpace(payload.Metadata.Name)
 	if podName == "" {
-		podName = "pod-" + m.deterministicUUID("newpod:"+ns+":"+meta.campaignID)[:8]
+		podName = "pod-" + m.deterministicUUID("newpod:" + ns + ":" + meta.campaignID)[:8]
 	}
 
 	var escapeIndicators []string

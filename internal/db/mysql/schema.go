@@ -457,8 +457,8 @@ func selectTableResult(sess *session, db, table string, seeder *core.Seeder, cre
 			curr := pick(rng, []string{"USD", "EUR", "GBP"})
 			status := pick(rng, []string{"settled", "pending", "reconciled"})
 			metaMap := map[string]any{
-				"invoice_id": fmt.Sprintf("INV-2025-%05d", 40000+i),
-				"processor":  pick(rng, []string{"stripe_prod", "adyen_eu", "wire_ach"}),
+				"invoice_id":  fmt.Sprintf("INV-2025-%05d", 40000+i),
+				"processor":   pick(rng, []string{"stripe_prod", "adyen_eu", "wire_ach"}),
 				"cost_center": fmt.Sprintf("CC-%03d", 100+(i%9)),
 			}
 			if isHoney {

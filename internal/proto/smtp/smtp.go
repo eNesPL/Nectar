@@ -184,13 +184,13 @@ func (m *Module) Start(ctx context.Context) error {
 }
 
 type smtpSession struct {
-	id         string
-	rawIP      string
-	ipHash     string
-	campSeed   string
-	campaignID string
-	actorClass string
-	helo       string
+	id          string
+	rawIP       string
+	ipHash      string
+	campSeed    string
+	campaignID  string
+	actorClass  string
+	helo        string
 	authed      bool
 	username    string
 	hasMailFrom bool

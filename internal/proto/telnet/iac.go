@@ -7,24 +7,24 @@ import (
 
 // Telnet protocol command bytes (RFC 854).
 const (
-	iacByte  byte = 0xFF // Interpret As Command
-	cmdSE    byte = 0xF0 // End of subnegotiation parameters
-	cmdNOP   byte = 0xF1 // No operation
-	cmdDM    byte = 0xF2 // Data Mark
-	cmdBRK   byte = 0xF3 // Break
-	cmdIP    byte = 0xF4 // Interrupt Process
-	cmdAO    byte = 0xF5 // Abort Output
-	cmdAYT   byte = 0xF6 // Are You There
-	cmdEC    byte = 0xF7 // Erase Character
-	cmdEL    byte = 0xF8 // Erase Line
-	cmdGA    byte = 0xF9 // Go Ahead
-	cmdSB    byte = 0xFA // Subnegotiation Begin
-	cmdWILL  byte = 0xFB // Option negotiation WILL
-	cmdWONT  byte = 0xFC // Option negotiation WONT
-	cmdDO    byte = 0xFD // Option negotiation DO
-	cmdDONT  byte = 0xFE // Option negotiation DONT
-	optEcho  byte = 0x01 // Echo
-	optSGA   byte = 0x03 // Suppress Go Ahead
+	iacByte byte = 0xFF // Interpret As Command
+	cmdSE   byte = 0xF0 // End of subnegotiation parameters
+	cmdNOP  byte = 0xF1 // No operation
+	cmdDM   byte = 0xF2 // Data Mark
+	cmdBRK  byte = 0xF3 // Break
+	cmdIP   byte = 0xF4 // Interrupt Process
+	cmdAO   byte = 0xF5 // Abort Output
+	cmdAYT  byte = 0xF6 // Are You There
+	cmdEC   byte = 0xF7 // Erase Character
+	cmdEL   byte = 0xF8 // Erase Line
+	cmdGA   byte = 0xF9 // Go Ahead
+	cmdSB   byte = 0xFA // Subnegotiation Begin
+	cmdWILL byte = 0xFB // Option negotiation WILL
+	cmdWONT byte = 0xFC // Option negotiation WONT
+	cmdDO   byte = 0xFD // Option negotiation DO
+	cmdDONT byte = 0xFE // Option negotiation DONT
+	optEcho byte = 0x01 // Echo
+	optSGA  byte = 0x03 // Suppress Go Ahead
 )
 
 const (

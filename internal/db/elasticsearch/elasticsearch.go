@@ -491,14 +491,14 @@ func (m *Module) buildRootBanner() []byte {
 		"cluster_name": m.clusterName,
 		"cluster_uuid": m.clusterUUID,
 		"version": map[string]any{
-			"number":                           esVersion,
-			"build_flavor":                     "default",
-			"build_type":                       "deb",
-			"build_hash":                       esBuildHash,
-			"build_date":                       esBuildDate,
-			"build_snapshot":                   false,
-			"lucene_version":                   esLuceneVersion,
-			"minimum_wire_compatibility_version": "7.17.0",
+			"number":                              esVersion,
+			"build_flavor":                        "default",
+			"build_type":                          "deb",
+			"build_hash":                          esBuildHash,
+			"build_date":                          esBuildDate,
+			"build_snapshot":                      false,
+			"lucene_version":                      esLuceneVersion,
+			"minimum_wire_compatibility_version":  "7.17.0",
 			"minimum_index_compatibility_version": "7.0.0",
 		},
 		"tagline": "You Know, for Search",
@@ -509,21 +509,21 @@ func (m *Module) buildRootBanner() []byte {
 
 func (m *Module) buildClusterHealth() []byte {
 	resp := map[string]any{
-		"cluster_name":                    m.clusterName,
-		"status":                          "green",
-		"timed_out":                       false,
-		"number_of_nodes":                 3,
-		"number_of_data_nodes":            3,
-		"active_primary_shards":           19,
-		"active_shards":                   38,
-		"relocating_shards":               0,
-		"initializing_shards":             0,
-		"unassigned_shards":               0,
-		"delayed_unassigned_shards":       0,
-		"number_of_pending_tasks":         0,
-		"number_of_in_flight_fetch":       0,
+		"cluster_name":                     m.clusterName,
+		"status":                           "green",
+		"timed_out":                        false,
+		"number_of_nodes":                  3,
+		"number_of_data_nodes":             3,
+		"active_primary_shards":            19,
+		"active_shards":                    38,
+		"relocating_shards":                0,
+		"initializing_shards":              0,
+		"unassigned_shards":                0,
+		"delayed_unassigned_shards":        0,
+		"number_of_pending_tasks":          0,
+		"number_of_in_flight_fetch":        0,
 		"task_max_waiting_in_queue_millis": 0,
-		"active_shards_percent_as_number": 100.0,
+		"active_shards_percent_as_number":  100.0,
 	}
 	b, _ := json.Marshal(resp)
 	return append(b, '\n')
@@ -625,9 +625,9 @@ func (m *Module) buildSearchResponse(rc *reqContext, index, rawQuery, body strin
 		}
 
 		hits = append(hits, map[string]any{
-			"_index": hitIndex,
-			"_id":    deriveESUUID(m.seeder(), fmt.Sprintf("hit:%s:%d", resource, i)),
-			"_score": 1.0,
+			"_index":  hitIndex,
+			"_id":     deriveESUUID(m.seeder(), fmt.Sprintf("hit:%s:%d", resource, i)),
+			"_score":  1.0,
 			"_source": source,
 		})
 	}

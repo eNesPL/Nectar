@@ -20,6 +20,7 @@ allowed_modules:
   - http
   - telnet
   - adb
+  - ics
   - modbus
   - snmp
   - ui
@@ -28,6 +29,7 @@ default_ports:
   https: 8443
   telnet: 2323
   adb: 5555
+  ics: 5020
   modbus: 5020
   snmp: 1610
   ui: 9090

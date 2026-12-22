@@ -128,12 +128,12 @@ func parseInitialHandshake(t *testing.T, p []byte) parsedHandshake {
 	off += 4
 	part1 := append([]byte(nil), p[off:off+8]...)
 	off += 8
-	off++ // filler
-	off += 2 // cap1
-	off++    // charset
-	off += 2 // status
-	off += 2 // cap2
-	off++    // auth_plugin_data_len
+	off++     // filler
+	off += 2  // cap1
+	off++     // charset
+	off += 2  // status
+	off += 2  // cap2
+	off++     // auth_plugin_data_len
 	off += 10 // reserved
 	part2 := append([]byte(nil), p[off:off+12]...)
 	off += 13 // 12 bytes + NUL

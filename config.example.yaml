@@ -34,9 +34,9 @@ telemetry:
   ring_size: 8192
   victoria_logs_url: ""         # np. http://victorialogs:9428 w profilu tpot-lite
 
-# Moduły protokołowe
+# Moduły protokołowe (wszystkie 23 moduły dostępne w nectar-core)
 modules:
-  # --- Zaimplementowane w buildzie MVP (Etap 2 + 3a) ---
+  # --- Główne moduły persony ai-cloud-node (włączone domyślnie) ---
   http:
     enabled: true
     ports: [8080]               # w produkcji np. [80] (wymaga CAP_NET_BIND_SERVICE lub mapowania portów)
@@ -70,57 +70,59 @@ modules:
     enabled: true
     bind: 127.0.0.1:9090
 
-  # --- Planowane w Etapie 3b (bazy danych) — obecnie logują ostrzeżenie ---
+  # --- Bazy danych (wyłączone domyślnie — włącz według wybranej persony) ---
   postgres:
     enabled: false
-    port: 5432
+    port: 5432                  # PostgreSQL Wire v3 z korelacją honey-creds i strumieniem wierszy
   mysql:
     enabled: false
-    port: 3306
+    port: 3306                  # MySQL Handshake v10 / COM_QUERY emulator
   mongodb:
     enabled: false
-    port: 27017
+    port: 27017                 # MongoDB OP_MSG / BSON emulator + context-bomb collections
   elasticsearch:
     enabled: false
-    port: 9200
+    port: 9200                  # Elasticsearch REST API + bezstanowy generator dokumentów
   mssql:
     enabled: false
-    port: 1433
+    port: 1433                  # MS SQL Server TDS 7.x emulator
 
-  # --- Planowane w Etapie 3c (infra / IoT / catch-all / ICS) — obecnie logują ostrzeżenie ---
-  telnet:
-    enabled: false
-    port: 2323
-  adb:
-    enabled: false
-    port: 5555
+  # --- Chmura i infrastruktura ---
   k8s:
     enabled: false
-    port: 6443
+    port: 6443                  # Kubernetes API Server (/api/v1/secrets, /pods, /configmaps)
   vault:
     enabled: false
-    port: 8200
+    port: 8200                  # HashiCorp Vault HTTP API (/v1/secret/*)
   docker:
     enabled: false
-    port: 2375
-  dns:
+    port: 2375                  # Docker Engine API (/containers/json, /containers/create)
+
+  # --- Sieć, IoT, DNS, ICS i catch-all ---
+  telnet:
     enabled: false
-    port: 5353
+    port: 2323                  # Telnet / router CLI (IAC + VFS + honey-creds)
+  adb:
+    enabled: false
+    port: 5555                  # Android Debug Bridge (CNXN / OPEN shell)
   ftp:
     enabled: false
-    port: 2121
+    port: 2121                  # vsFTPd-compatible FTP + PASV + kwarantanna STOR
   smtp:
     enabled: false
-    port: 2525
-  heralding:
+    port: 2525                  # SMTP MTA trap (AUTH + przechwytywanie treści bez wysyłki)
+  dns:
     enabled: false
-    ports: [110, 143, 1080, 5900]
-  tcp_sink:
-    enabled: false
-    ports: []
+    port: 5353                  # DNS sinkhole (UDP/TCP, wykrywanie tunelowania)
   ics:
     enabled: false
-    ports: [5020, 1610]
+    ports: [5020, 1610]         # ICS / OT: Modbus TCP (5020) + SNMP v1/v2c UDP (1610)
+  heralding:
+    enabled: false
+    ports: [110, 143, 1080, 5900]  # POP3, IMAP, SOCKS5, VNC credential traps
+  tcp_sink:
+    enabled: false
+    ports: []                   # Honeytrap catch-all TCP sink (payload capture + tarpit)
 
 # Prywatność i minimalizacja danych (DESIGN.md sekcja 10)
 privacy:

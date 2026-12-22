@@ -355,7 +355,7 @@ func (m *Module) handleLookupSelf(w http.ResponseWriter, r *http.Request, meta r
 		"renewable":      false,
 		"lease_duration": 0,
 		"data": map[string]any{
-			"accessor":         "acc_" + m.requestID("acc:"+tok)[:16],
+			"accessor":         "acc_" + m.requestID("acc:" + tok)[:16],
 			"creation_time":    meta.now.Add(-48 * time.Hour).Unix(),
 			"creation_ttl":     2592000,
 			"display_name":     "token-prod-deploy",
@@ -383,24 +383,24 @@ func (m *Module) handleLookupSelf(w http.ResponseWriter, r *http.Request, meta r
 func (m *Module) handleMounts(w http.ResponseWriter, r *http.Request, meta reqMeta) {
 	mkMount := func(typ, desc string, opts map[string]any) map[string]any {
 		return map[string]any{
-			"accessor":                  typ + "_" + m.requestID("mnt:"+typ)[:8],
-			"config":                    map[string]any{"default_lease_ttl": 0, "force_no_cache": false, "max_lease_ttl": 0},
-			"description":               desc,
-			"external_entropy_access":   false,
-			"local":                     false,
-			"options":                   opts,
-			"plugin_version":            "",
-			"running_plugin_version":    "v" + vaultVersion + "+builtin.vault",
-			"seal_wrap":                 false,
-			"type":                      typ,
-			"uuid":                      m.requestID("uuid:" + typ),
+			"accessor":                typ + "_" + m.requestID("mnt:" + typ)[:8],
+			"config":                  map[string]any{"default_lease_ttl": 0, "force_no_cache": false, "max_lease_ttl": 0},
+			"description":             desc,
+			"external_entropy_access": false,
+			"local":                   false,
+			"options":                 opts,
+			"plugin_version":          "",
+			"running_plugin_version":  "v" + vaultVersion + "+builtin.vault",
+			"seal_wrap":               false,
+			"type":                    typ,
+			"uuid":                    m.requestID("uuid:" + typ),
 		}
 	}
 	mounts := map[string]any{
-		"secret/":   mkMount("kv", "production key/value secret store", map[string]any{"version": "2"}),
-		"kv/":       mkMount("kv", "application kv v2 secrets", map[string]any{"version": "2"}),
-		"database/": mkMount("database", "dynamic postgres and redis credentials", nil),
-		"aws/":      mkMount("aws", "AWS IAM STS credentials engine", nil),
+		"secret/":    mkMount("kv", "production key/value secret store", map[string]any{"version": "2"}),
+		"kv/":        mkMount("kv", "application kv v2 secrets", map[string]any{"version": "2"}),
+		"database/":  mkMount("database", "dynamic postgres and redis credentials", nil),
+		"aws/":       mkMount("aws", "AWS IAM STS credentials engine", nil),
 		"cubbyhole/": mkMount("cubbyhole", "per-token private secret storage", nil),
 		"sys/":       mkMount("system", "system endpoints used for control, policy and debugging", nil),
 	}

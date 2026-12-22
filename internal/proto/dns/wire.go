@@ -17,16 +17,16 @@ const (
 	maxPointerJumps = 16
 
 	// DNS QTYPE constants.
-	TypeA    uint16 = 1
-	TypeNS   uint16 = 2
+	TypeA     uint16 = 1
+	TypeNS    uint16 = 2
 	TypeCNAME uint16 = 5
-	TypeSOA  uint16 = 6
-	TypePTR  uint16 = 12
-	TypeMX   uint16 = 15
-	TypeTXT  uint16 = 16
-	TypeAAAA uint16 = 28
-	TypeSRV  uint16 = 33
-	TypeANY  uint16 = 255
+	TypeSOA   uint16 = 6
+	TypePTR   uint16 = 12
+	TypeMX    uint16 = 15
+	TypeTXT   uint16 = 16
+	TypeAAAA  uint16 = 28
+	TypeSRV   uint16 = 33
+	TypeANY   uint16 = 255
 
 	// DNS QCLASS constants.
 	ClassIN uint16 = 1
@@ -118,13 +118,13 @@ func ParseQuery(pkt []byte) (Query, error) {
 // and the byte offset immediately following the name in the original wire stream.
 func parseName(pkt []byte, offset int) ([]string, int, error) {
 	var (
-		labels      []string
-		visited     [maxPointerJumps]int
-		jumps       int
-		jumped      bool
-		afterName   int
-		totalLen    int
-		pos         = offset
+		labels    []string
+		visited   [maxPointerJumps]int
+		jumps     int
+		jumped    bool
+		afterName int
+		totalLen  int
+		pos       = offset
 	)
 
 	for {

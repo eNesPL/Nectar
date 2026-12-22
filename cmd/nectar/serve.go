@@ -19,15 +19,31 @@ import (
 	"github.com/nectar-honeypot/nectar/internal/classify"
 	"github.com/nectar-honeypot/nectar/internal/config"
 	"github.com/nectar-honeypot/nectar/internal/core"
+	"github.com/nectar-honeypot/nectar/internal/db/elasticsearch"
+	"github.com/nectar-honeypot/nectar/internal/db/mongodb"
+	"github.com/nectar-honeypot/nectar/internal/db/mssql"
+	"github.com/nectar-honeypot/nectar/internal/db/mysql"
+	"github.com/nectar-honeypot/nectar/internal/db/postgres"
 	"github.com/nectar-honeypot/nectar/internal/db/redis"
 	"github.com/nectar-honeypot/nectar/internal/honeycreds"
 	"github.com/nectar-honeypot/nectar/internal/identity"
 	"github.com/nectar-honeypot/nectar/internal/limits"
+	"github.com/nectar-honeypot/nectar/internal/proto/adb"
+	dnsproto "github.com/nectar-honeypot/nectar/internal/proto/dns"
+	"github.com/nectar-honeypot/nectar/internal/proto/docker"
+	"github.com/nectar-honeypot/nectar/internal/proto/ftp"
+	"github.com/nectar-honeypot/nectar/internal/proto/heralding"
+	"github.com/nectar-honeypot/nectar/internal/proto/honeytrap"
 	httpproto "github.com/nectar-honeypot/nectar/internal/proto/http"
+	"github.com/nectar-honeypot/nectar/internal/proto/ics"
+	"github.com/nectar-honeypot/nectar/internal/proto/k8s"
 	"github.com/nectar-honeypot/nectar/internal/proto/mcp"
 	"github.com/nectar-honeypot/nectar/internal/proto/ollama"
 	"github.com/nectar-honeypot/nectar/internal/proto/openai"
+	"github.com/nectar-honeypot/nectar/internal/proto/smtp"
 	sshproto "github.com/nectar-honeypot/nectar/internal/proto/ssh"
+	"github.com/nectar-honeypot/nectar/internal/proto/telnet"
+	"github.com/nectar-honeypot/nectar/internal/proto/vault"
 	"github.com/nectar-honeypot/nectar/internal/tarpit"
 	"github.com/nectar-honeypot/nectar/internal/telemetry"
 	"github.com/nectar-honeypot/nectar/internal/ui"
@@ -35,25 +51,37 @@ import (
 
 const shutdownTimeout = 10 * time.Second
 
-var plannedModules = map[string]string{
-	"postgres":      "3b",
-	"mysql":         "3b",
-	"mongodb":       "3b",
-	"elasticsearch": "3b",
-	"mssql":         "3b",
-	"telnet":        "3c",
-	"adb":           "3c",
-	"k8s":           "3c",
-	"vault":         "3c",
-	"docker":        "3c",
-	"dns":           "3c",
-	"ftp":           "3c",
-	"smtp":          "3c",
-	"heralding":     "3c",
-	"tcp_sink":      "3c",
-	"ics":           "3c",
-	"modbus":        "3c",
-	"snmp":          "3c",
+func loadOptionalPricing(cfgPath string, log *slog.Logger) {
+	var candidates []string
+	if cfgPath != "" {
+		candidates = append(candidates, filepath.Join(filepath.Dir(cfgPath), "pricing.yaml"))
+	}
+	candidates = append(candidates, "pricing.yaml")
+
+	seen := make(map[string]struct{}, len(candidates))
+	for _, cand := range candidates {
+		clean := filepath.Clean(cand)
+		if _, dup := seen[clean]; dup {
+			continue
+		}
+		seen[clean] = struct{}{}
+
+		if _, err := os.Stat(clean); err != nil {
+			continue
+		}
+		p, err := telemetry.LoadPricing(clean)
+		if err != nil {
+			log.Warn("failed to load pricing.yaml; using built-in defaults", "path", clean, "err", err)
+			return
+		}
+		telemetry.SetDefaultPricing(p)
+		log.Info("loaded token pricing table",
+			"path", clean,
+			"pricing_version", p.PricingVersion,
+			"tiers", len(p.Tiers),
+		)
+		return
+	}
 }
 
 func runServe(args []string) error {
@@ -85,6 +113,8 @@ func runServe(args []string) error {
 			return fmt.Errorf("load config: %w", err)
 		}
 	}
+
+	loadOptionalPricing(trimmedPath, log)
 
 	for _, w := range config.Warnings(cfg) {
 		log.Warn(w, "persona", cfg.Persona)
@@ -289,6 +319,7 @@ func buildModules(deps *app.Deps, log *slog.Logger) []app.Module {
 			continue
 		}
 		switch name {
+		// Core web / AI / shell / cache modules (7)
 		case "http":
 			mods = append(mods, httpproto.New(deps, mc))
 		case "mcp":
@@ -304,12 +335,47 @@ func buildModules(deps *app.Deps, log *slog.Logger) []app.Module {
 		case "ui":
 			// Handled explicitly below so UI is enabled by default unless explicitly disabled.
 			continue
+
+		// Database emulators (5)
+		case "postgres":
+			mods = append(mods, postgres.New(deps, mc))
+		case "mysql":
+			mods = append(mods, mysql.New(deps, mc))
+		case "mongodb":
+			mods = append(mods, mongodb.New(deps, mc))
+		case "elasticsearch":
+			mods = append(mods, elasticsearch.New(deps, mc))
+		case "mssql":
+			mods = append(mods, mssql.New(deps, mc))
+
+		// Cloud / Infrastructure APIs (3)
+		case "k8s":
+			mods = append(mods, k8s.New(deps, mc))
+		case "vault":
+			mods = append(mods, vault.New(deps, mc))
+		case "docker":
+			mods = append(mods, docker.New(deps, mc))
+
+		// Network / IoT / DNS / ICS / Catch-All (8)
+		case "telnet":
+			mods = append(mods, telnet.New(deps, mc))
+		case "adb":
+			mods = append(mods, adb.New(deps, mc))
+		case "ftp":
+			mods = append(mods, ftp.New(deps, mc))
+		case "smtp":
+			mods = append(mods, smtp.New(deps, mc))
+		case "dns":
+			mods = append(mods, dnsproto.New(deps, mc))
+		case "ics":
+			mods = append(mods, ics.New(deps, mc))
+		case "heralding":
+			mods = append(mods, heralding.New(deps, mc))
+		case "tcp_sink":
+			mods = append(mods, honeytrap.New(deps, mc))
+
 		default:
-			if phase, ok := plannedModules[name]; ok {
-				log.Warn("module not yet implemented in this MVP build", "module", name, "planned_phase", phase)
-			} else {
-				log.Warn("module not yet implemented in this MVP build", "module", name)
-			}
+			log.Warn("unknown module", "module", name)
 		}
 	}
 

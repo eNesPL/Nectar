@@ -318,8 +318,8 @@ func buildLoginAckResponse(dbName, serverName string) []byte {
 		dbName = "master"
 	}
 	var buf bytes.Buffer
-	writeEnvChangeToken(&buf, 0x01, dbName, "master")  // Database
-	writeEnvChangeToken(&buf, 0x04, "4096", "4096")    // Packet size
+	writeEnvChangeToken(&buf, 0x01, dbName, "master") // Database
+	writeEnvChangeToken(&buf, 0x04, "4096", "4096")   // Packet size
 	writeInfoToken(&buf, 5701, "Changed database context to '"+dbName+"'.", serverName)
 	writeLoginAckToken(&buf, "Microsoft SQL Server")
 	writeDoneToken(&buf, 0x0000, 0x0000, 0)
@@ -368,8 +368,8 @@ func writeEnvChangeToken(buf *bytes.Buffer, envType byte, newVal, oldVal string)
 
 func writeLoginAckToken(buf *bytes.Buffer, progName string) {
 	var body bytes.Buffer
-	body.WriteByte(0x01)                        // Interface: SQL_TSQL
-	body.Write([]byte{0x74, 0x00, 0x00, 0x04})  // TDS 7.4
+	body.WriteByte(0x01)                       // Interface: SQL_TSQL
+	body.Write([]byte{0x74, 0x00, 0x00, 0x04}) // TDS 7.4
 	writeBVarchar(&body, progName)
 	body.Write([]byte{
 		sqlMajorVersion,

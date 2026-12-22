@@ -273,10 +273,7 @@ type campaignDelta struct {
 }
 
 func estimateUSD(tokensO200k int64) float64 {
-	if tokensO200k <= 0 {
-		return 0
-	}
-	return float64(tokensO200k) * (defaultUSDPerMillionO200k / 1_000_000.0)
+	return CurrentPricing().EstimateUSD(tokensO200k, "frontier")
 }
 
 // WriteBatch writes a batch of events in a single transaction, also populating

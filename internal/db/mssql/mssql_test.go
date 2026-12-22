@@ -115,8 +115,8 @@ func buildLogin7Packet(host, user, pass, appName, dbName string) []byte {
 	dbBytes := encodeUTF16LE(dbName)
 
 	hdr := make([]byte, headerLen)
-	binary.LittleEndian.PutUint32(hdr[4:8], 0x74000004)  // TDS 7.4
-	binary.LittleEndian.PutUint32(hdr[8:12], 4096)       // PacketSize
+	binary.LittleEndian.PutUint32(hdr[4:8], 0x74000004) // TDS 7.4
+	binary.LittleEndian.PutUint32(hdr[8:12], 4096)      // PacketSize
 	binary.LittleEndian.PutUint32(hdr[12:16], 0x07000000)
 
 	entries := []fieldEntry{

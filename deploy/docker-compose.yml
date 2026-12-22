@@ -1,6 +1,7 @@
 # Nectar — Docker Compose deployment profiles:
 #   nano:      docker compose -f deploy/docker-compose.yml --profile nano up -d
 #   tpot-lite: docker compose -f deploy/docker-compose.yml --profile tpot-lite up -d
+#   egress:    docker compose -f deploy/docker-compose.yml --profile nano --profile egress up -d
 #
 # Before first start, create secret files in deploy/secrets/:
 #   mkdir -p deploy/secrets
@@ -150,6 +151,36 @@ services:
       - victoriametrics
       - victorialogs
 
+  nectar-egress:
+    profiles: ["egress"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: egress
+      args:
+        GO_VERSION: "1.27"
+        VERSION: "${NECTAR_VERSION:-dev}"
+    image: "nectar-egress:${NECTAR_VERSION:-latest}"
+    container_name: nectar-egress
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    pids_limit: 64
+    mem_limit: 32m
+    environment:
+      - GOMEMLIMIT=26MiB
+    volumes:
+      - ./config.container.yaml:/etc/nectar/config.yaml:ro
+      - nectar_data:/data
+    networks:
+      - nectar_egress
+    depends_on:
+      - nectar-core
+
 secrets:
   nectar_secret:
     file: ./secrets/nectar_secret
@@ -182,3 +213,7 @@ networks:
   nectar_internal:
     driver: bridge
     internal: true
+  # Separate bridge with controlled outbound egress exclusively for the optional
+  # nectar-egress sidecar (nectar-core stays isolated on nectar_internal).
+  nectar_egress:
+    driver: bridge
