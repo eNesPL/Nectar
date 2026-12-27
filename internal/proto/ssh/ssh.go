@@ -38,7 +38,14 @@ const (
 	usdPerO200kToken      = 2.50 / 1_000_000.0
 	defaultTerminalWidth  = 80
 	defaultTerminalHeight = 24
+	ipAuthTTL             = 30 * time.Minute
+	maxIPAuthEntries      = 8192
 )
+
+type ipAuthEntry struct {
+	tries    int
+	lastSeen time.Time
+}
 
 // OpenSSH-aligned algorithm preference order to counter HASSH fingerprinting (DESIGN.md 10.9).
 var (
@@ -74,6 +81,40 @@ type Module struct {
 	addr           string
 	fallbackSigner ssh.Signer
 	sessionSeq     atomic.Int64
+	ipAuthMu       sync.Mutex
+	ipAuthTries    map[string]ipAuthEntry
+}
+
+func (m *Module) nextIPAuthAttempt(ipHash string, now time.Time) int {
+	if ipHash == "" {
+		return 1
+	}
+	m.ipAuthMu.Lock()
+	defer m.ipAuthMu.Unlock()
+	if m.ipAuthTries == nil {
+		m.ipAuthTries = make(map[string]ipAuthEntry)
+	}
+	// Periodic prune when map grows large.
+	if len(m.ipAuthTries) >= maxIPAuthEntries {
+		cutoff := now.Add(-ipAuthTTL)
+		for k, v := range m.ipAuthTries {
+			if v.lastSeen.Before(cutoff) {
+				delete(m.ipAuthTries, k)
+			}
+		}
+		if len(m.ipAuthTries) >= maxIPAuthEntries {
+			// Evict all stale-ish state safely to keep memory strictly bounded.
+			clear(m.ipAuthTries)
+		}
+	}
+	entry := m.ipAuthTries[ipHash]
+	if !entry.lastSeen.IsZero() && now.Sub(entry.lastSeen) > ipAuthTTL {
+		entry.tries = 0
+	}
+	entry.tries++
+	entry.lastSeen = now
+	m.ipAuthTries[ipHash] = entry
+	return entry.tries
 }
 
 // New constructs an SSH module implementing app.Module.
@@ -540,10 +581,14 @@ func (m *Module) makePasswordCallback(sess *sshSession) func(ssh.ConnMetadata, [
 
 		sess.mu.Lock()
 		sess.authTries++
-		attempt := sess.authTries
 		campID := sess.campaignID
 		actorClass := sess.actorClass
+		ipHash := sess.ipHash
 		sess.mu.Unlock()
+
+		// Count fake_failures across reconnects per IP so bots that open 1 TCP connection
+		// per password attempt still get accepted into the VFS shell.
+		attempt := m.nextIPAuthAttempt(ipHash, now)
 
 		// Respect fake_failures_before_accept for non-honey-cred logins.
 		if attempt <= fakeFailLimit {
