@@ -482,13 +482,18 @@ func (m *Module) recordQuery(sess *session, query string, think time.Duration, b
 	telemetry.IncDBQuery("mysql", cls)
 
 	intentNames := make([]string, 0, len(intents)+1)
+	mitreTags := make([]string, 0, len(intents)+1)
 	for _, it := range intents {
 		telemetry.IncIntent(it.Name, it.MITRE)
 		intentNames = append(intentNames, it.Name)
+		if it.MITRE != "" {
+			mitreTags = append(mitreTags, it.MITRE)
+		}
 	}
 	if sqlmapHit {
 		telemetry.IncIntent("sqlmap_probe", "T1190")
 		intentNames = append(intentNames, "sqlmap_probe")
+		mitreTags = append(mitreTags, "T1190")
 	}
 
 	if tokens.O200k > 0 {
@@ -512,15 +517,21 @@ func (m *Module) recordQuery(sess *session, query string, think time.Duration, b
 	}
 
 	fields := map[string]any{
-		"database":    sess.db,
-		"query_class": cls,
-		"query":       loggedQuery,
+		"database":     sess.db,
+		"username":     sess.username,
+		"query_class":  cls,
+		"query":        loggedQuery,
+		"query_chars":  len(query),
+		"query_sha256": telemetry.ShortSHA256(query),
 	}
 	if sqlmapHit {
 		fields["sqlmap_detected"] = true
 	}
 	if len(intentNames) > 0 {
 		fields["intents"] = intentNames
+	}
+	if len(mitreTags) > 0 {
+		fields["mitre"] = mitreTags
 	}
 
 	m.deps.Sink.Emit(telemetry.Event{

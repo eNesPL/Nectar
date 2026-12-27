@@ -146,6 +146,9 @@ type reqMeta struct {
 	campaignID string
 	actorClass string
 	thinkMs    int64
+	req        *http.Request
+	ja4        string
+	ja4h       string
 }
 
 func (m *Module) extractMeta(r *http.Request) reqMeta {
@@ -184,6 +187,9 @@ func (m *Module) extractMeta(r *http.Request) reqMeta {
 		campaignID: campID,
 		actorClass: actor,
 		thinkMs:    think.Milliseconds(),
+		req:        r,
+		ja4:        ja4,
+		ja4h:       ja4h,
 	}
 }
 
@@ -225,7 +231,7 @@ func (m *Module) handleModels(w http.ResponseWriter, r *http.Request) {
 		Template:    "openai_models",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields:      map[string]any{"endpoint": "/v1/models"},
+		Fields:      telemetry.HTTPRequestFields(r, "/v1/models", meta.ja4, meta.ja4h, map[string]any{"endpoint": "/v1/models"}),
 	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"object": "list",
@@ -239,9 +245,18 @@ type chatMessage struct {
 }
 
 type chatCompletionRequest struct {
-	Model    string        `json:"model"`
-	Messages []chatMessage `json:"messages"`
-	Stream   bool          `json:"stream"`
+	Model       string        `json:"model"`
+	Messages    []chatMessage `json:"messages"`
+	Stream      bool          `json:"stream"`
+	Temperature *float64      `json:"temperature,omitempty"`
+	TopP        *float64      `json:"top_p,omitempty"`
+	MaxTokens   *int          `json:"max_tokens,omitempty"`
+	Tools       []struct {
+		Type     string `json:"type"`
+		Function struct {
+			Name string `json:"name"`
+		} `json:"function"`
+	} `json:"tools,omitempty"`
 }
 
 func (m *Module) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
@@ -264,11 +279,14 @@ func (m *Module) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, openAIError("invalid JSON request", "invalid_request_error"))
 		return
 	}
+	modelRequested := req.Model
 	if req.Model == "" {
 		req.Model = models[0].ID
 	}
 
 	var sb strings.Builder
+	roles := make([]string, 0, len(req.Messages))
+	hasSystem := false
 	for i, msg := range req.Messages {
 		if i > 0 {
 			sb.WriteByte('\n')
@@ -277,12 +295,45 @@ func (m *Module) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		if role == "" {
 			role = "user"
 		}
+		if role == "system" {
+			hasSystem = true
+		}
+		roles = append(roles, role)
 		fmt.Fprintf(&sb, "[%s]: %s", role, extractContent(msg.Content))
 	}
 	fullPrompt := sb.String()
 
+	toolNames := make([]string, 0, len(req.Tools))
+	for _, t := range req.Tools {
+		if t.Function.Name != "" {
+			toolNames = append(toolNames, t.Function.Name)
+		}
+	}
+	extra := map[string]any{
+		"stream":            req.Stream,
+		"model_requested":   modelRequested,
+		"messages_count":    len(req.Messages),
+		"roles":             roles,
+		"has_system_prompt": hasSystem,
+		"prompt_chars":      len(fullPrompt),
+		"prompt_sha256":     telemetry.ShortSHA256(fullPrompt),
+	}
+	if req.Temperature != nil {
+		extra["temperature"] = *req.Temperature
+	}
+	if req.TopP != nil {
+		extra["top_p"] = *req.TopP
+	}
+	if req.MaxTokens != nil {
+		extra["max_tokens"] = *req.MaxTokens
+	}
+	if len(toolNames) > 0 {
+		extra["tools_count"] = len(toolNames)
+		extra["tool_names"] = toolNames
+	}
+
 	meta := m.extractMeta(r)
-	m.emitPrompt(meta, req.Model, fullPrompt, "/v1/chat/completions")
+	m.emitPrompt(meta, req.Model, fullPrompt, "/v1/chat/completions", extra)
 
 	target := nonStreamBytes
 	if req.Stream {
@@ -350,9 +401,12 @@ func (m *Module) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 }
 
 type completionRequest struct {
-	Model  string          `json:"model"`
-	Prompt json.RawMessage `json:"prompt"`
-	Stream bool            `json:"stream"`
+	Model       string          `json:"model"`
+	Prompt      json.RawMessage `json:"prompt"`
+	Stream      bool            `json:"stream"`
+	Temperature *float64        `json:"temperature,omitempty"`
+	TopP        *float64        `json:"top_p,omitempty"`
+	MaxTokens   *int            `json:"max_tokens,omitempty"`
 }
 
 func (m *Module) handleCompletions(w http.ResponseWriter, r *http.Request) {
@@ -375,13 +429,30 @@ func (m *Module) handleCompletions(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, openAIError("invalid JSON request", "invalid_request_error"))
 		return
 	}
+	modelRequested := req.Model
 	if req.Model == "" {
 		req.Model = models[0].ID
 	}
 	fullPrompt := extractPrompt(req.Prompt)
 
+	extra := map[string]any{
+		"stream":          req.Stream,
+		"model_requested": modelRequested,
+		"prompt_chars":    len(fullPrompt),
+		"prompt_sha256":   telemetry.ShortSHA256(fullPrompt),
+	}
+	if req.Temperature != nil {
+		extra["temperature"] = *req.Temperature
+	}
+	if req.TopP != nil {
+		extra["top_p"] = *req.TopP
+	}
+	if req.MaxTokens != nil {
+		extra["max_tokens"] = *req.MaxTokens
+	}
+
 	meta := m.extractMeta(r)
-	m.emitPrompt(meta, req.Model, fullPrompt, "/v1/completions")
+	m.emitPrompt(meta, req.Model, fullPrompt, "/v1/completions", extra)
 
 	target := nonStreamBytes
 	if req.Stream {
@@ -543,7 +614,17 @@ done:
 	m.recordCompletion(meta, model, endpoint, doc, bytesSent, ratio, reason)
 }
 
-func (m *Module) emitPrompt(meta reqMeta, model, prompt, endpoint string) {
+func (m *Module) emitPrompt(meta reqMeta, model, prompt, endpoint string, extra ...map[string]any) {
+	merged := map[string]any{
+		"model":    model,
+		"prompt":   prompt,
+		"endpoint": endpoint,
+	}
+	for _, ex := range extra {
+		for k, v := range ex {
+			merged[k] = v
+		}
+	}
 	m.emitEvent(telemetry.Event{
 		TS:          meta.now,
 		Type:        "prompt",
@@ -554,11 +635,7 @@ func (m *Module) emitPrompt(meta reqMeta, model, prompt, endpoint string) {
 		Persona:     m.persona(),
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
-			"model":    model,
-			"prompt":   prompt,
-			"endpoint": endpoint,
-		},
+		Fields:      telemetry.HTTPRequestFields(meta.req, endpoint, meta.ja4, meta.ja4h, merged),
 	})
 }
 
@@ -610,11 +687,11 @@ func (m *Module) recordCompletion(meta reqMeta, model, endpoint string, doc core
 		Tokens:           doc.Tokens,
 		Estimated:        true,
 		ActorClass:       meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(meta.req, endpoint, meta.ja4, meta.ja4h, map[string]any{
 			"endpoint": endpoint,
 			"model":    model,
 			"reason":   reason,
-		},
+		}),
 	})
 }
 

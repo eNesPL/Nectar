@@ -222,6 +222,9 @@ func (m *Module) buildHandler() http.Handler {
 	// Protected JSON & replay API endpoints.
 	mux.HandleFunc("GET /api/campaigns", m.requireAuth(m.handleCampaigns))
 	mux.HandleFunc("GET /api/events", m.requireAuth(m.handleEvents))
+	mux.HandleFunc("GET /api/prompts", m.requireAuth(m.handlePrompts))
+	mux.HandleFunc("GET /api/auth", m.requireAuth(m.handleAuthAttempts))
+	mux.HandleFunc("GET /api/uploads", m.requireAuth(m.handleUploads))
 	mux.HandleFunc("GET /api/sessions", m.requireAuth(m.handleSessions))
 	mux.HandleFunc("GET /api/sessions/{id}", m.requireAuth(m.handleSessionDetail))
 	mux.HandleFunc("GET /api/sessions/{id}/replay", m.requireAuth(m.handleSessionReplay))
@@ -344,8 +347,9 @@ func (m *Module) handleEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		since = time.Now().UTC().Add(-dur)
 	}
-	events, total, err := s.ListEvents(
+	events, total, err := s.ListEventsFiltered(
 		strings.TrimSpace(q.Get("campaign_id")),
+		strings.TrimSpace(q.Get("protocol")),
 		strings.TrimSpace(q.Get("type")),
 		strings.TrimSpace(q.Get("q")),
 		since, limit, offset,
@@ -365,6 +369,144 @@ func (m *Module) handleEvents(w http.ResponseWriter, r *http.Request) {
 		"total": total,
 		"limit": limit,
 		"offset": offset,
+	})
+}
+
+func (m *Module) handlePrompts(w http.ResponseWriter, r *http.Request) {
+	s := m.store()
+	if s == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "telemetry store unavailable")
+		return
+	}
+	q := r.URL.Query()
+	limit := parseLimit(q.Get("limit"), 100, maxListLimit)
+	offset := 0
+	if raw := strings.TrimSpace(q.Get("offset")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeJSONError(w, http.StatusBadRequest, "invalid offset")
+			return
+		}
+		offset = n
+	}
+	var since time.Time
+	if raw := strings.TrimSpace(q.Get("last")); raw != "" {
+		dur, err := parseDuration(raw)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid last duration: %v", err))
+			return
+		}
+		since = time.Now().UTC().Add(-dur)
+	}
+	prompts, total, err := s.ListPrompts(
+		strings.TrimSpace(q.Get("campaign_id")),
+		strings.TrimSpace(q.Get("q")),
+		since, limit, offset,
+	)
+	if err != nil {
+		m.log.Error("ui list prompts failed", "err", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to load prompts")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"prompts": prompts,
+		"total":   total,
+		"limit":   limit,
+		"offset":  offset,
+	})
+}
+
+func (m *Module) handleAuthAttempts(w http.ResponseWriter, r *http.Request) {
+	s := m.store()
+	if s == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "telemetry store unavailable")
+		return
+	}
+	q := r.URL.Query()
+	limit := parseLimit(q.Get("limit"), 100, maxListLimit)
+	offset := 0
+	if raw := strings.TrimSpace(q.Get("offset")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeJSONError(w, http.StatusBadRequest, "invalid offset")
+			return
+		}
+		offset = n
+	}
+	var since time.Time
+	if raw := strings.TrimSpace(q.Get("last")); raw != "" {
+		dur, err := parseDuration(raw)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid last duration: %v", err))
+			return
+		}
+		since = time.Now().UTC().Add(-dur)
+	}
+	attempts, total, err := s.ListAuthAttempts(
+		strings.TrimSpace(q.Get("campaign_id")),
+		strings.TrimSpace(q.Get("protocol")),
+		strings.TrimSpace(q.Get("q")),
+		since, limit, offset,
+	)
+	if err != nil {
+		m.log.Error("ui list auth attempts failed", "err", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to load auth attempts")
+		return
+	}
+	if m.maskPasswords() {
+		for i := range attempts {
+			attempts[i].Password = formatPassword(attempts[i].Password, true)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"attempts": attempts,
+		"total":    total,
+		"limit":    limit,
+		"offset":   offset,
+	})
+}
+
+func (m *Module) handleUploads(w http.ResponseWriter, r *http.Request) {
+	s := m.store()
+	if s == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "telemetry store unavailable")
+		return
+	}
+	q := r.URL.Query()
+	limit := parseLimit(q.Get("limit"), 100, maxListLimit)
+	offset := 0
+	if raw := strings.TrimSpace(q.Get("offset")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeJSONError(w, http.StatusBadRequest, "invalid offset")
+			return
+		}
+		offset = n
+	}
+	var since time.Time
+	if raw := strings.TrimSpace(q.Get("last")); raw != "" {
+		dur, err := parseDuration(raw)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid last duration: %v", err))
+			return
+		}
+		since = time.Now().UTC().Add(-dur)
+	}
+	uploads, total, err := s.ListUploads(
+		strings.TrimSpace(q.Get("campaign_id")),
+		strings.TrimSpace(q.Get("q")),
+		since, limit, offset,
+	)
+	if err != nil {
+		m.log.Error("ui list uploads failed", "err", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to load uploads")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"uploads": uploads,
+		"total":   total,
+		"limit":   limit,
+		"offset":  offset,
 	})
 }
 

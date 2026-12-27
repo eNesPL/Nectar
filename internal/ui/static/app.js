@@ -10,6 +10,13 @@
     events: [],
     eventTotal: 0,
     eventOffset: 0,
+    expandedEventIds: {},
+    prompts: [],
+    promptTotal: 0,
+    authAttempts: [],
+    authTotal: 0,
+    uploads: [],
+    uploadTotal: 0,
     report: null,
     campaigns: [],
     sessions: [],
@@ -330,8 +337,10 @@
     params.set("offset", String(state.eventOffset));
     const campaign = document.getElementById("event-campaign-filter").value.trim();
     const search = document.getElementById("event-search").value.trim();
+    const proto = document.getElementById("event-protocol").value;
     const type = document.getElementById("event-type").value;
     if (campaign) params.set("campaign_id", campaign);
+    if (proto) params.set("protocol", proto);
     if (search) params.set("q", search);
     if (type) params.set("type", type);
 
@@ -358,6 +367,54 @@
     switchTab("history");
   }
 
+  function summarizeEvent(ev) {
+    const f = ev.fields || {};
+    const method = f.method ? String(f.method) + " " : "";
+    const primary =
+      f.url ||
+      f.path ||
+      f.endpoint ||
+      f.command ||
+      f.cmd ||
+      f.prompt ||
+      f.sql ||
+      f.qname ||
+      f.query ||
+      f.graphql_operation_name ||
+      f.filename ||
+      (f.username ? "user: " + f.username + (f.result ? " (" + f.result + ")" : "") : "") ||
+      f.kind ||
+      f.service ||
+      f.topic ||
+      f.operation ||
+      f.op ||
+      ev.template ||
+      "-";
+    const secondary = [
+      f.query && !f.url ? "query: " + f.query : "",
+      f.endpoint && f.endpoint !== primary ? "endpoint: " + f.endpoint : "",
+      f.model ? "model: " + f.model : "",
+      f.rpc_method ? "rpc: " + f.rpc_method : "",
+      f.tool ? "tool: " + f.tool : "",
+      f.prompt_sha256 ? "hash: " + f.prompt_sha256 : "",
+      f.status ? "status: " + f.status : "",
+      f.reason ? "reason: " + f.reason : "",
+      f.category ? "cat: " + f.category : "",
+      f.auth_type ? "auth: " + f.auth_type : "",
+      f.result ? "result: " + f.result : "",
+      f.key_fingerprint ? "key: " + f.key_fingerprint : "",
+      f.client_version ? "client: " + f.client_version : "",
+      f.kind ? "probe: " + f.kind : "",
+      Array.isArray(f.intents) && f.intents.length ? "intents: " + f.intents.join(",") : "",
+      Array.isArray(f.mitre) && f.mitre.length ? "MITRE: " + f.mitre.join(",") : "",
+      ev.canary ? "canary: " + ev.canary : "",
+      ev.template ? "template: " + ev.template : "",
+      ev.session_id ? "session: " + ev.session_id : "",
+      f.referer ? "referer: " + f.referer : "",
+    ].filter(Boolean).join(" · ");
+    return { primary: method + primary, secondary };
+  }
+
   function renderEventHistory() {
     const tbody = document.getElementById("events-body");
     const count = document.getElementById("event-count");
@@ -368,28 +425,31 @@
     document.getElementById("event-prev").disabled = state.eventOffset <= 0;
     document.getElementById("event-next").disabled = end >= state.eventTotal;
     if (!state.events.length) {
-      tbody.appendChild(el("tr", null, el("td", { colspan: "6", class: "muted", text: "Brak zdarzeń dla wybranych filtrów i zakresu czasu." })));
+      tbody.appendChild(el("tr", null, el("td", { colspan: "7", class: "muted", text: "Brak zdarzeń dla wybranych filtrów i zakresu czasu." })));
       return;
     }
     for (const ev of state.events) {
       const fields = ev.fields || {};
-      const method = fields.method ? String(fields.method) + " " : "";
-      const url = fields.url || fields.path || fields.prompt || fields.command || fields.filename || fields.kind || "-";
-      const secondary = [
-        fields.query && !fields.url ? "query: " + fields.query : "",
-        fields.kind ? "probe: " + fields.kind : "",
-        ev.canary ? "canary: " + ev.canary : "",
-        ev.template ? "template: " + ev.template : "",
-        fields.referer ? "referer: " + fields.referer : "",
-      ].filter(Boolean).join(" · ");
-      const client = fields.user_agent || ev.actor_class || "-";
-      const clientExtra = fields.ja4 ? "JA4 " + fields.ja4 : "";
+      const summary = summarizeEvent(ev);
+      const client = fields.user_agent || fields.client_version || ev.actor_class || "-";
+      const clientExtra = fields.ja4 ? "JA4 " + fields.ja4 : (fields.ja4h ? "JA4H " + fields.ja4h : "");
       const campaignCell = ev.campaign_id
         ? el("button", { type: "button", class: "link-button mono", text: ev.campaign_id, title: "Pokaż pełną historię tej kampanii", onclick: () => openCampaignHistory(ev.campaign_id) })
         : "-";
       const volume = Number(ev.bytes_sent || 0) > 0
         ? fmtBytes(ev.bytes_sent)
         : (Number(ev.tokens_o200k || 0) > 0 ? fmtNum(ev.tokens_o200k) + " tok." : "-");
+      const evKey = String(ev.id || (ev.ts + ":" + ev.type + ":" + ev.protocol));
+      const isExpanded = Boolean(state.expandedEventIds[evKey]);
+      const toggleBtn = el("button", {
+        type: "button",
+        class: "btn btn-sm btn-ghost",
+        text: isExpanded ? "Ukryj" : "Szczegóły",
+        onclick: () => {
+          state.expandedEventIds[evKey] = !isExpanded;
+          renderEventHistory();
+        },
+      });
       const row = el(
         "tr",
         null,
@@ -399,19 +459,168 @@
           el("div", { class: "muted event-protocol", text: (ev.protocol || ev.module || "-") + (ev.actor_class ? " · " + ev.actor_class : "") })
         ),
         el("td", { class: "event-request-cell" },
-          el("div", { class: "mono event-url", text: method + url }),
-          secondary ? el("div", { class: "muted event-secondary", text: secondary }) : null
+          el("div", { class: "mono event-url", text: summary.primary }),
+          summary.secondary ? el("div", { class: "muted event-secondary", text: summary.secondary }) : null
         ),
         el("td", { class: "event-client-cell" },
           el("div", { text: client }),
           clientExtra ? el("div", { class: "muted mono", text: clientExtra }) : null
         ),
         el("td", null, campaignCell),
-        el("td", { class: "num", text: volume })
+        el("td", { class: "num", text: volume }),
+        el("td", { class: "num" }, toggleBtn)
       );
       tbody.appendChild(row);
+
+      if (isExpanded) {
+        const kv = el(
+          "div",
+          { class: "event-detail-kv" },
+          metaBox("Event ID", ev.id || "-"),
+          metaBox("Campaign ID", ev.campaign_id || "-"),
+          metaBox("Session ID", ev.session_id || "-"),
+          metaBox("Src IP Hash", ev.src_ip_hash || "-"),
+          metaBox("Protocol / Module", (ev.protocol || "-") + " / " + (ev.module || "-")),
+          metaBox("Persona", ev.persona || "-"),
+          metaBox("Template", ev.template || "-"),
+          metaBox("Canary", ev.canary || "-"),
+          metaBox("Depth", String(ev.depth || 0)),
+          metaBox("Think Time", (Number(ev.think_time_ms || 0) / 1000).toFixed(2) + "s"),
+          metaBox("Bytes Sent", fmtBytes(ev.bytes_sent || 0)),
+          metaBox("Tokens (o200k / claude / sp)", fmtNum(ev.tokens_o200k) + " / " + fmtNum(ev.tokens_claude) + " / " + fmtNum(ev.tokens_sp))
+        );
+        const prettyText = JSON.stringify(fields, null, 2);
+        const copyJsonBtn = el("button", {
+          type: "button",
+          class: "btn btn-sm btn-ghost",
+          text: "Kopiuj JSON",
+          onclick: async () => {
+            try {
+              await navigator.clipboard.writeText(JSON.stringify(ev, null, 2));
+              copyJsonBtn.textContent = "Skopiowano";
+              setTimeout(() => { copyJsonBtn.textContent = "Kopiuj JSON"; }, 1200);
+            } catch (_e) {
+              copyJsonBtn.textContent = "Brak dostępu";
+            }
+          },
+        });
+        const prettyJSON = el("pre", { class: "event-detail-json", text: prettyText });
+        const detailRow = el(
+          "tr",
+          { class: "event-detail-row" },
+          el("td", { colspan: "7" }, el("div", { class: "event-detail-panel" }, kv, el("div", { style: "display:flex;justify-content:space-between;align-items:center" }, el("div", { class: "meta-key", text: "Pełne pola zdarzenia (fields_json)" }), copyJsonBtn), prettyJSON))
+        );
+        tbody.appendChild(detailRow);
+      }
     }
-    tbody.appendChild(el("tr", null, el("td", { colspan: "6", class: "muted event-range-note", text: "Wyświetlono " + fmtNum(start) + "–" + fmtNum(end) + " z " + fmtNum(state.eventTotal) + " zdarzeń." })));
+    tbody.appendChild(el("tr", null, el("td", { colspan: "7", class: "muted event-range-note", text: "Wyświetlono " + fmtNum(start) + "–" + fmtNum(end) + " z " + fmtNum(state.eventTotal) + " zdarzeń." })));
+  }
+
+  async function loadPrompts() {
+    const params = new URLSearchParams();
+    params.set("last", state.range);
+    params.set("limit", "100");
+    const campaign = document.getElementById("prompt-campaign-filter").value.trim();
+    const search = document.getElementById("prompt-search").value.trim();
+    if (campaign) params.set("campaign_id", campaign);
+    if (search) params.set("q", search);
+
+    const tbody = document.getElementById("prompts-body");
+    tbody.replaceChildren(el("tr", null, el("td", { colspan: "4", class: "muted", text: "Ładowanie promptów..." })));
+    try {
+      const resp = await apiFetch("/api/prompts?" + params.toString());
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      state.prompts = data.prompts || [];
+      state.promptTotal = Number(data.total || 0);
+      renderPrompts();
+    } catch (err) {
+      if (err && err.message === "unauthorized") return;
+      tbody.replaceChildren(el("tr", null, el("td", { colspan: "4", class: "muted", text: "Nie udało się załadować promptów: " + err.message })));
+    }
+  }
+
+  function renderPrompts() {
+    const tbody = document.getElementById("prompts-body");
+    const count = document.getElementById("prompt-count");
+    clear(tbody);
+    count.textContent = fmtNum(state.promptTotal) + " promptów";
+    if (!state.prompts.length) {
+      tbody.appendChild(el("tr", null, el("td", { colspan: "4", class: "muted", text: "Brak przechwyconych promptów LLM w wybranym zakresie." })));
+      return;
+    }
+    for (const p of state.prompts) {
+      tbody.appendChild(
+        el(
+          "tr",
+          null,
+          el("td", { class: "mono muted", text: fmtTime(p.ts) }),
+          el("td", null, el("span", { class: "badge badge-proto", text: p.protocol || "-" }), el("div", { class: "muted mono event-protocol", text: p.model || "-" })),
+          el("td", { class: "prompt-text-cell", text: p.prompt_text || "-" }),
+          el("td", { class: "mono" },
+            p.campaign_id ? el("button", { type: "button", class: "link-button mono", text: p.campaign_id, onclick: () => openCampaignHistory(p.campaign_id) }) : "-",
+            p.session_id ? el("div", { class: "muted", style: "font-size:11px", text: p.session_id }) : null
+          )
+        )
+      );
+    }
+  }
+
+  async function loadAuthAttempts() {
+    const params = new URLSearchParams();
+    params.set("last", state.range);
+    params.set("limit", "100");
+    const campaign = document.getElementById("auth-campaign-filter").value.trim();
+    const search = document.getElementById("auth-search").value.trim();
+    const proto = document.getElementById("auth-protocol-filter").value.trim();
+    if (campaign) params.set("campaign_id", campaign);
+    if (search) params.set("q", search);
+    if (proto) params.set("protocol", proto);
+
+    const tbody = document.getElementById("auth-body");
+    tbody.replaceChildren(el("tr", null, el("td", { colspan: "6", class: "muted", text: "Ładowanie prób logowania..." })));
+    try {
+      const resp = await apiFetch("/api/auth?" + params.toString());
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      state.authAttempts = data.attempts || [];
+      state.authTotal = Number(data.total || 0);
+      renderAuthAttempts();
+    } catch (err) {
+      if (err && err.message === "unauthorized") return;
+      tbody.replaceChildren(el("tr", null, el("td", { colspan: "6", class: "muted", text: "Nie udało się załadować prób logowania: " + err.message })));
+    }
+  }
+
+  function renderAuthAttempts() {
+    const tbody = document.getElementById("auth-body");
+    const count = document.getElementById("auth-count");
+    clear(tbody);
+    count.textContent = fmtNum(state.authTotal) + " prób";
+    if (!state.authAttempts.length) {
+      tbody.appendChild(el("tr", null, el("td", { colspan: "6", class: "muted", text: "Brak prób logowania w wybranym zakresie." })));
+      return;
+    }
+    for (const a of state.authAttempts) {
+      tbody.appendChild(
+        el(
+          "tr",
+          null,
+          el("td", { class: "mono muted", text: fmtTime(a.ts) }),
+          el("td", null, el("span", { class: "badge badge-proto", text: a.protocol || "-" })),
+          el("td", { class: "mono", text: a.username || "-" }),
+          el("td", { class: "cmd-cell", text: a.password || a.key_fingerprint || "-" }),
+          el("td", null,
+            el("span", { class: "badge badge-subtle", text: a.auth_type || "-" }),
+            a.result ? el("span", { class: a.result === "accepted" ? "badge badge-ok" : "badge badge-warn", style: "margin-left:5px", text: a.result }) : null
+          ),
+          el("td", { class: "mono" },
+            a.campaign_id ? el("button", { type: "button", class: "link-button mono", text: a.campaign_id, onclick: () => openCampaignHistory(a.campaign_id) }) : "-",
+            a.session_id ? el("div", { class: "muted", style: "font-size:11px", text: a.session_id }) : null
+          )
+        )
+      );
+    }
   }
 
   // Renderers
@@ -588,7 +797,16 @@
 
     countBadge.textContent = String(list.length);
     if (list.length === 0) {
-      container.appendChild(el("p", { class: "muted", text: "Brak pasujących sesji." }));
+      container.appendChild(el("p", { class: "muted", text: "Brak zapisanych sesji shell (SSH/Telnet/ADB). Sesja pojawia się tutaj po zakończeniu zalogowanego połączenia interaktywnego." }));
+      container.appendChild(
+        el(
+          "div",
+          { class: "empty-links" },
+          el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Historia ruchu", onclick: () => switchTab("history") }),
+          el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Auth & Creds", onclick: () => switchTab("auth") }),
+          el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Prompty LLM", onclick: () => switchTab("prompts") })
+        )
+      );
       return;
     }
 
@@ -1053,6 +1271,101 @@
     );
   }
 
+  async function loadUploads() {
+    const params = new URLSearchParams();
+    params.set("last", state.range);
+    params.set("limit", "100");
+    const campaign = document.getElementById("upload-campaign-filter").value.trim();
+    const search = document.getElementById("upload-search").value.trim();
+    if (campaign) params.set("campaign_id", campaign);
+    if (search) params.set("q", search);
+
+    const tbody = document.getElementById("uploads-body");
+    tbody.replaceChildren(el("tr", null, el("td", { colspan: "7", class: "muted", text: "Ładowanie uploadów..." })));
+    try {
+      const resp = await apiFetch("/api/uploads?" + params.toString());
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      state.uploads = data.uploads || [];
+      state.uploadTotal = Number(data.total || 0);
+      renderUploads();
+    } catch (err) {
+      if (err && err.message === "unauthorized") return;
+      tbody.replaceChildren(el("tr", null, el("td", { colspan: "7", class: "muted", text: "Nie udało się załadować uploadów: " + err.message })));
+    }
+  }
+
+  function openUploadInHistory(sha) {
+    document.getElementById("event-campaign-filter").value = "";
+    document.getElementById("event-protocol").value = "";
+    document.getElementById("event-type").value = "upload";
+    document.getElementById("event-search").value = sha || "";
+    state.eventOffset = 0;
+    switchTab("history");
+  }
+
+  function renderUploads() {
+    const tbody = document.getElementById("uploads-body");
+    const count = document.getElementById("upload-count");
+    clear(tbody);
+    count.textContent = fmtNum(state.uploadTotal) + " plików";
+    if (!state.uploads.length) {
+      tbody.appendChild(el("tr", null, el("td", { colspan: "7", class: "muted", text: "Brak przechwyconych plików w wybranym zakresie." })));
+      return;
+    }
+    for (const u of state.uploads) {
+      const sha = u.sha256 || "";
+      const copyBtn = el("button", {
+        type: "button",
+        class: "btn btn-sm btn-ghost",
+        text: "Kopiuj SHA",
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(sha);
+            copyBtn.textContent = "OK";
+            setTimeout(() => { copyBtn.textContent = "Kopiuj SHA"; }, 1200);
+          } catch (_e) {
+            copyBtn.textContent = "Błąd";
+          }
+        },
+      });
+      const detailBtn = el("button", {
+        type: "button",
+        class: "btn btn-sm btn-ghost",
+        text: "Szczegóły",
+        onclick: () => openUploadInHistory(sha),
+      });
+      tbody.appendChild(
+        el(
+          "tr",
+          null,
+          el("td", { class: "mono muted", text: fmtTime(u.ts) }),
+          el("td", null, el("span", { class: "badge badge-proto", text: u.protocol || "-" })),
+          el("td", { class: "mono", text: u.filename || "-" }),
+          el("td", { class: "cmd-cell", text: sha || "-" }),
+          el("td", { class: "num", text: fmtBytes(u.size_bytes) }),
+          el("td", { class: "mono" },
+            u.campaign_id ? el("button", { type: "button", class: "link-button mono", text: u.campaign_id, onclick: () => openCampaignHistory(u.campaign_id) }) : "-",
+            u.session_id ? el("div", { class: "muted", style: "font-size:11px", text: u.session_id }) : null
+          ),
+          el("td", { class: "num" }, el("div", { style: "display:flex;gap:5px;justify-content:flex-end" }, sha ? copyBtn : null, sha ? detailBtn : null))
+        )
+      );
+    }
+  }
+
+  function exportEventsJSON() {
+    const blob = new Blob([JSON.stringify(state.events || [], null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "nectar-events-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
   // Navigation & bindings
   function switchTab(tab) {
     state.activeTab = tab;
@@ -1069,6 +1382,15 @@
     }
     if (tab === "history") {
       loadEvents();
+    }
+    if (tab === "prompts") {
+      loadPrompts();
+    }
+    if (tab === "auth") {
+      loadAuthAttempts();
+    }
+    if (tab === "uploads") {
+      loadUploads();
     }
   }
 
@@ -1105,10 +1427,24 @@
   document.getElementById("event-clear-btn").addEventListener("click", () => {
     document.getElementById("event-campaign-filter").value = "";
     document.getElementById("event-search").value = "";
+    document.getElementById("event-protocol").value = "";
     document.getElementById("event-type").value = "";
     state.eventOffset = 0;
     loadEvents();
   });
+  document.getElementById("event-protocol").addEventListener("change", () => { state.eventOffset = 0; loadEvents(); });
+  document.getElementById("event-export-json").addEventListener("click", exportEventsJSON);
+  document.getElementById("upload-search-btn").addEventListener("click", loadUploads);
+  document.getElementById("upload-clear-btn").addEventListener("click", () => {
+    document.getElementById("upload-campaign-filter").value = "";
+    document.getElementById("upload-search").value = "";
+    loadUploads();
+  });
+  for (const id of ["upload-campaign-filter", "upload-search"]) {
+    document.getElementById(id).addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") loadUploads();
+    });
+  }
   document.getElementById("event-prev").addEventListener("click", () => {
     state.eventOffset = Math.max(0, state.eventOffset - 100);
     loadEvents();
@@ -1125,6 +1461,31 @@
     });
   }
   document.getElementById("event-type").addEventListener("change", () => { state.eventOffset = 0; loadEvents(); });
+
+  document.getElementById("prompt-search-btn").addEventListener("click", loadPrompts);
+  document.getElementById("prompt-clear-btn").addEventListener("click", () => {
+    document.getElementById("prompt-campaign-filter").value = "";
+    document.getElementById("prompt-search").value = "";
+    loadPrompts();
+  });
+  for (const id of ["prompt-campaign-filter", "prompt-search"]) {
+    document.getElementById(id).addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") loadPrompts();
+    });
+  }
+
+  document.getElementById("auth-search-btn").addEventListener("click", loadAuthAttempts);
+  document.getElementById("auth-clear-btn").addEventListener("click", () => {
+    document.getElementById("auth-campaign-filter").value = "";
+    document.getElementById("auth-search").value = "";
+    document.getElementById("auth-protocol-filter").value = "";
+    loadAuthAttempts();
+  });
+  for (const id of ["auth-campaign-filter", "auth-search", "auth-protocol-filter"]) {
+    document.getElementById(id).addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") loadAuthAttempts();
+    });
+  }
 
   document.getElementById("auth-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();

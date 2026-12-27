@@ -226,6 +226,9 @@ type reqMeta struct {
 	campaignID string
 	actorClass string
 	thinkMs    int64
+	req        *http.Request
+	ja4        string
+	ja4h       string
 }
 
 func (m *Module) extractMeta(r *http.Request) reqMeta {
@@ -264,6 +267,9 @@ func (m *Module) extractMeta(r *http.Request) reqMeta {
 		campaignID: campID,
 		actorClass: actor,
 		thinkMs:    think.Milliseconds(),
+		req:        r,
+		ja4:        ja4,
+		ja4h:       ja4h,
 	}
 }
 
@@ -297,6 +303,20 @@ func (m *Module) handleRoot(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	meta := m.extractMeta(r)
+	m.emitEvent(telemetry.Event{
+		TS:          meta.now,
+		Type:        "request",
+		CampaignID:  meta.campaignID,
+		SrcIPHash:   meta.ipHash,
+		Protocol:    moduleName,
+		Module:      moduleName,
+		Persona:     m.persona(),
+		Template:    "ollama_root",
+		ThinkTimeMs: meta.thinkMs,
+		ActorClass:  meta.actorClass,
+		Fields:      telemetry.HTTPRequestFields(r, "/", meta.ja4, meta.ja4h, map[string]any{"endpoint": "/"}),
+	})
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodGet {
@@ -310,6 +330,20 @@ func (m *Module) handleVersion(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	meta := m.extractMeta(r)
+	m.emitEvent(telemetry.Event{
+		TS:          meta.now,
+		Type:        "request",
+		CampaignID:  meta.campaignID,
+		SrcIPHash:   meta.ipHash,
+		Protocol:    moduleName,
+		Module:      moduleName,
+		Persona:     m.persona(),
+		Template:    "ollama_version",
+		ThinkTimeMs: meta.thinkMs,
+		ActorClass:  meta.actorClass,
+		Fields:      telemetry.HTTPRequestFields(r, "/api/version", meta.ja4, meta.ja4h, map[string]any{"endpoint": "/api/version"}),
+	})
 	writeJSON(w, http.StatusOK, map[string]string{"version": defaultVersion})
 }
 
@@ -331,7 +365,7 @@ func (m *Module) handleTags(w http.ResponseWriter, r *http.Request) {
 		Template:    "ollama_tags",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields:      map[string]any{"endpoint": "/api/tags"},
+		Fields:      telemetry.HTTPRequestFields(r, "/api/tags", meta.ja4, meta.ja4h, map[string]any{"endpoint": "/api/tags"}),
 	})
 	writeJSON(w, http.StatusOK, map[string]any{"models": catalog})
 }
@@ -354,7 +388,7 @@ func (m *Module) handlePS(w http.ResponseWriter, r *http.Request) {
 		Template:    "ollama_ps",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields:      map[string]any{"endpoint": "/api/ps"},
+		Fields:      telemetry.HTTPRequestFields(r, "/api/ps", meta.ja4, meta.ja4h, map[string]any{"endpoint": "/api/ps"}),
 	})
 	exp := time.Now().UTC().Add(20 * time.Minute).Format(time.RFC3339Nano)
 	loaded := []psModel{
@@ -381,10 +415,11 @@ func (m *Module) handlePS(w http.ResponseWriter, r *http.Request) {
 }
 
 type generateRequest struct {
-	Model  string `json:"model"`
-	Prompt string `json:"prompt"`
-	System string `json:"system"`
-	Stream *bool  `json:"stream"`
+	Model   string         `json:"model"`
+	Prompt  string         `json:"prompt"`
+	System  string         `json:"system"`
+	Stream  *bool          `json:"stream"`
+	Options map[string]any `json:"options,omitempty"`
 }
 
 func (m *Module) handleGenerate(w http.ResponseWriter, r *http.Request) {
@@ -407,6 +442,7 @@ func (m *Module) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON request"})
 		return
 	}
+	modelRequested := req.Model
 	if req.Model == "" {
 		req.Model = catalog[0].Name
 	}
@@ -420,8 +456,19 @@ func (m *Module) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		fullPrompt = "[system]: " + req.System + "\n" + req.Prompt
 	}
 
+	extra := map[string]any{
+		"stream":            stream,
+		"model_requested":   modelRequested,
+		"has_system_prompt": req.System != "",
+		"prompt_chars":      len(fullPrompt),
+		"prompt_sha256":     telemetry.ShortSHA256(fullPrompt),
+	}
+	if len(req.Options) > 0 {
+		extra["options"] = req.Options
+	}
+
 	meta := m.extractMeta(r)
-	m.emitPrompt(meta, req.Model, fullPrompt, "/api/generate")
+	m.emitPrompt(meta, req.Model, fullPrompt, "/api/generate", extra)
 
 	target := nonStreamBytes
 	if stream {
@@ -475,9 +522,10 @@ type chatMessage struct {
 }
 
 type chatRequest struct {
-	Model    string        `json:"model"`
-	Messages []chatMessage `json:"messages"`
-	Stream   *bool         `json:"stream"`
+	Model    string         `json:"model"`
+	Messages []chatMessage  `json:"messages"`
+	Stream   *bool          `json:"stream"`
+	Options  map[string]any `json:"options,omitempty"`
 }
 
 func (m *Module) handleChat(w http.ResponseWriter, r *http.Request) {
@@ -500,6 +548,7 @@ func (m *Module) handleChat(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON request"})
 		return
 	}
+	modelRequested := req.Model
 	if req.Model == "" {
 		req.Model = catalog[0].Name
 	}
@@ -509,6 +558,8 @@ func (m *Module) handleChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var sb strings.Builder
+	roles := make([]string, 0, len(req.Messages))
+	hasSystem := false
 	for i, msg := range req.Messages {
 		if i > 0 {
 			sb.WriteByte('\n')
@@ -517,12 +568,29 @@ func (m *Module) handleChat(w http.ResponseWriter, r *http.Request) {
 		if role == "" {
 			role = "user"
 		}
+		if role == "system" {
+			hasSystem = true
+		}
+		roles = append(roles, role)
 		fmt.Fprintf(&sb, "[%s]: %s", role, msg.Content)
 	}
 	fullPrompt := sb.String()
 
+	extra := map[string]any{
+		"stream":            stream,
+		"model_requested":   modelRequested,
+		"messages_count":    len(req.Messages),
+		"roles":             roles,
+		"has_system_prompt": hasSystem,
+		"prompt_chars":      len(fullPrompt),
+		"prompt_sha256":     telemetry.ShortSHA256(fullPrompt),
+	}
+	if len(req.Options) > 0 {
+		extra["options"] = req.Options
+	}
+
 	meta := m.extractMeta(r)
-	m.emitPrompt(meta, req.Model, fullPrompt, "/api/chat")
+	m.emitPrompt(meta, req.Model, fullPrompt, "/api/chat", extra)
 
 	target := nonStreamBytes
 	if stream {
@@ -576,7 +644,17 @@ func (m *Module) handleChat(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (m *Module) emitPrompt(meta reqMeta, model, prompt, endpoint string) {
+func (m *Module) emitPrompt(meta reqMeta, model, prompt, endpoint string, extra ...map[string]any) {
+	merged := map[string]any{
+		"model":    model,
+		"prompt":   prompt,
+		"endpoint": endpoint,
+	}
+	for _, ex := range extra {
+		for k, v := range ex {
+			merged[k] = v
+		}
+	}
 	m.emitEvent(telemetry.Event{
 		TS:          meta.now,
 		Type:        "prompt",
@@ -587,11 +665,7 @@ func (m *Module) emitPrompt(meta reqMeta, model, prompt, endpoint string) {
 		Persona:     m.persona(),
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
-			"model":    model,
-			"prompt":   prompt,
-			"endpoint": endpoint,
-		},
+		Fields:      telemetry.HTTPRequestFields(meta.req, endpoint, meta.ja4, meta.ja4h, merged),
 	})
 }
 
@@ -732,11 +806,11 @@ func (m *Module) recordCompletion(meta reqMeta, model, endpoint string, doc core
 		Tokens:           doc.Tokens,
 		Estimated:        true,
 		ActorClass:       meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(meta.req, endpoint, meta.ja4, meta.ja4h, map[string]any{
 			"endpoint": endpoint,
 			"model":    model,
 			"reason":   reason,
-		},
+		}),
 	})
 }
 

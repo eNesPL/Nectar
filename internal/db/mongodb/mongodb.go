@@ -757,9 +757,13 @@ func (m *Module) recordCommand(
 	telemetry.IncDBQuery("mongodb", cls)
 
 	intentNames := make([]string, 0, len(intents))
+	mitreTags := make([]string, 0, len(intents))
 	for _, it := range intents {
 		telemetry.IncIntent(it.Name, it.MITRE)
 		intentNames = append(intentNames, it.Name)
+		if it.MITRE != "" {
+			mitreTags = append(mitreTags, it.MITRE)
+		}
 	}
 
 	if tokens.O200k > 0 {
@@ -778,14 +782,27 @@ func (m *Module) recordCommand(
 	}
 
 	fields := map[string]any{
-		"cmd":         cmdName,
-		"db":          dbName,
-		"query_class": cls,
-		"query":       summary,
-		"op_code":     opCode,
+		"cmd":          cmdName,
+		"db":           dbName,
+		"username":     sess.username,
+		"query_class":  cls,
+		"query":        summary,
+		"query_chars":  len(summary),
+		"query_sha256": telemetry.ShortSHA256(summary),
+		"op_code":      opCode,
+	}
+	if len(seqs) > 0 {
+		seqCounts := make(map[string]int, len(seqs))
+		for k, docs := range seqs {
+			seqCounts[k] = len(docs)
+		}
+		fields["doc_sequences"] = seqCounts
 	}
 	if len(intentNames) > 0 {
 		fields["intents"] = intentNames
+	}
+	if len(mitreTags) > 0 {
+		fields["mitre"] = mitreTags
 	}
 
 	m.deps.Sink.Emit(telemetry.Event{

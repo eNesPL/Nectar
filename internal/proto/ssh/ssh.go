@@ -232,11 +232,12 @@ type sshSession struct {
 	campaignID  string
 	ipHash      string
 	rawIP       string
-	username    string
-	password    string
-	authType    string
-	honeyCredID string
-	actorClass  string
+	username      string
+	password      string
+	authType      string
+	honeyCredID   string
+	clientVersion string
+	actorClass    string
 	authTries   int
 	authed      bool
 	hasCred     bool
@@ -249,6 +250,10 @@ type sshSession struct {
 	castRec     *forensics.CastRecorder
 	termWidth   int
 	termHeight  int
+	termType    string
+	ptyReq      bool
+	envVars     map[string]string
+	subsystems  []string
 	cmds        []forensics.CommandRecord
 	totalTokens core.TokenCounts
 	estUSD      float64
@@ -390,6 +395,9 @@ func (m *Module) ServeConn(ctx context.Context, conn net.Conn) {
 	if sess.username == "" {
 		sess.username = sshConn.User()
 	}
+	if sess.clientVersion == "" {
+		sess.clientVersion = string(sshConn.ClientVersion())
+	}
 	vfsCampSeed := sess.campSeed
 	if sess.hasCred && sess.cred.IssuedToFingerprint != "" {
 		vfsCampSeed = sess.cred.IssuedToFingerprint
@@ -407,6 +415,26 @@ func (m *Module) ServeConn(ctx context.Context, conn net.Conn) {
 	var chanWG sync.WaitGroup
 	for newChan := range chans {
 		if newChan.ChannelType() != "session" {
+			m.emitEvent(telemetry.Event{
+				TS:            time.Now().UTC(),
+				SchemaVersion: telemetry.SchemaVersion,
+				Type:          "intent",
+				CampaignID:    sess.campaignID,
+				SessionID:     sess.id,
+				SrcIPHash:     sess.ipHash,
+				SrcIP:         sess.rawIP,
+				Protocol:      "ssh",
+				Module:        "ssh",
+				Persona:       m.persona(),
+				ActorClass:    sess.actorClass,
+				Fields: map[string]any{
+					"kind":           "ssh_channel_" + newChan.ChannelType(),
+					"channel_type":   newChan.ChannelType(),
+					"extra_data_len": len(newChan.ExtraData()),
+					"client_version": telemetry.TruncateValue(sess.clientVersion, 256),
+					"username":       sess.username,
+				},
+			})
 			_ = newChan.Reject(ssh.UnknownChannelType, "unknown channel type")
 			continue
 		}
@@ -485,6 +513,9 @@ func (m *Module) makePasswordCallback(sess *sshSession) func(ssh.ConnMetadata, [
 			}
 			sess.actorClass = "ai_agent"
 			sess.authed = true
+			if cv := string(meta.ClientVersion()); cv != "" {
+				sess.clientVersion = cv
+			}
 			campID := sess.campaignID
 			sess.mu.Unlock()
 
@@ -492,7 +523,7 @@ func (m *Module) makePasswordCallback(sess *sshSession) func(ssh.ConnMetadata, [
 				m.deps.Creds.Redeem(cred, "ssh", sess.ipHash, sess.id)
 			}
 			telemetry.IncAuthAttempt("ssh", "honey_cred", "accepted")
-			m.emitAuthEvent(now, campID, sess.id, sess.ipHash, sess.rawIP, user, pass, "honey_cred", "honey_cred", "accepted", "", &cred, "ai_agent")
+			m.emitAuthEvent(now, campID, sess.id, sess.ipHash, sess.rawIP, user, pass, "honey_cred", "honey_cred", "accepted", "", string(meta.ClientVersion()), &cred, "ai_agent")
 
 			return &ssh.Permissions{
 				Extensions: map[string]string{
@@ -517,7 +548,7 @@ func (m *Module) makePasswordCallback(sess *sshSession) func(ssh.ConnMetadata, [
 		// Respect fake_failures_before_accept for non-honey-cred logins.
 		if attempt <= fakeFailLimit {
 			telemetry.IncAuthAttempt("ssh", userClass, "fake_fail")
-			m.emitAuthEvent(now, campID, sess.id, sess.ipHash, sess.rawIP, user, pass, authType, userClass, "fake_fail", "", nil, actorClass)
+			m.emitAuthEvent(now, campID, sess.id, sess.ipHash, sess.rawIP, user, pass, authType, userClass, "fake_fail", "", string(meta.ClientVersion()), nil, actorClass)
 			return nil, errors.New("permission denied")
 		}
 
@@ -528,10 +559,13 @@ func (m *Module) makePasswordCallback(sess *sshSession) func(ssh.ConnMetadata, [
 		sess.password = pass
 		sess.authType = authType
 		sess.authed = true
+		if cv := string(meta.ClientVersion()); cv != "" {
+			sess.clientVersion = cv
+		}
 		sess.mu.Unlock()
 
 		telemetry.IncAuthAttempt("ssh", userClass, "accepted")
-		m.emitAuthEvent(now, campID, sess.id, sess.ipHash, sess.rawIP, user, pass, authType, userClass, "accepted", "", nil, actorClass)
+		m.emitAuthEvent(now, campID, sess.id, sess.ipHash, sess.rawIP, user, pass, authType, userClass, "accepted", "", string(meta.ClientVersion()), nil, actorClass)
 
 		return &ssh.Permissions{
 			Extensions: map[string]string{
@@ -564,6 +598,9 @@ func (m *Module) makePublicKeyCallback(sess *sshSession) func(ssh.ConnMetadata, 
 			"key_type":        key.Type(),
 			"result":          "fake_fail",
 		}
+		if cv := string(meta.ClientVersion()); cv != "" {
+			fields["client_version"] = telemetry.TruncateValue(cv, 256)
+		}
 		m.emitEvent(telemetry.Event{
 			TS:            now,
 			SchemaVersion: telemetry.SchemaVersion,
@@ -586,7 +623,7 @@ func (m *Module) makePublicKeyCallback(sess *sshSession) func(ssh.ConnMetadata, 
 
 func (m *Module) emitAuthEvent(
 	ts time.Time,
-	campaignID, sessionID, ipHash, rawIP, user, pass, authType, userClass, result, keyFP string,
+	campaignID, sessionID, ipHash, rawIP, user, pass, authType, userClass, result, keyFP, clientVersion string,
 	cred *honeycreds.Cred,
 	actorClass string,
 ) {
@@ -595,6 +632,9 @@ func (m *Module) emitAuthEvent(
 		"username":       user,
 		"username_class": userClass,
 		"result":         result,
+	}
+	if clientVersion != "" {
+		fields["client_version"] = telemetry.TruncateValue(clientVersion, 256)
 	}
 	if keyFP != "" {
 		fields["key_fingerprint"] = keyFP

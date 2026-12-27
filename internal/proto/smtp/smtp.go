@@ -632,9 +632,13 @@ func (m *Module) handleData(conn net.Conn, br *bufio.Reader, sess *smtpSession, 
 		"cmd":          "DATA",
 		"mail_from":    sess.mailFrom,
 		"rcpt_to":      rcptCopy,
+		"rcpt_count":   len(rcptCopy),
 		"subject":      subject,
 		"body_preview": bodyPreview,
 		"size_bytes":   totalBytes,
+		"data_sha256":  telemetry.ShortSHA256(buf.String()),
+		"helo":         sess.helo,
+		"username":     sess.username,
 	}
 	if truncated {
 		fields["truncated"] = true

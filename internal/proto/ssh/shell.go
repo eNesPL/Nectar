@@ -50,6 +50,10 @@ func (m *Module) handleSessionChannel(ctx context.Context, sess *sshSession, ch 
 			var p ptyReqPayload
 			if err := ssh.Unmarshal(req.Payload, &p); err == nil {
 				sess.mu.Lock()
+				sess.ptyReq = true
+				if p.Term != "" {
+					sess.termType = telemetry.TruncateValue(p.Term, 64)
+				}
 				if p.Width > 0 && p.Width <= 1000 {
 					sess.termWidth = int(p.Width)
 				}
@@ -79,8 +83,63 @@ func (m *Module) handleSessionChannel(ctx context.Context, sess *sshSession, ch 
 			}
 
 		case "env":
+			var envReq struct {
+				Name  string
+				Value string
+			}
+			if err := ssh.Unmarshal(req.Payload, &envReq); err == nil && envReq.Name != "" {
+				val := telemetry.TruncateValue(envReq.Value, 256)
+				if telemetry.IsSensitiveName(envReq.Name) {
+					val = "[REDACTED]"
+				}
+				sess.mu.Lock()
+				if sess.envVars == nil {
+					sess.envVars = make(map[string]string)
+				}
+				if len(sess.envVars) < 32 {
+					sess.envVars[telemetry.TruncateValue(envReq.Name, 64)] = val
+				}
+				sess.mu.Unlock()
+			}
 			if req.WantReply {
 				_ = req.Reply(true, nil)
+			}
+
+		case "subsystem":
+			var subReq struct {
+				Name string
+			}
+			if err := ssh.Unmarshal(req.Payload, &subReq); err == nil && subReq.Name != "" {
+				subName := telemetry.TruncateValue(subReq.Name, 64)
+				sess.mu.Lock()
+				sess.subsystems = append(sess.subsystems, subName)
+				campID := sess.campaignID
+				actorClass := sess.actorClass
+				cv := sess.clientVersion
+				user := sess.username
+				sess.mu.Unlock()
+				m.emitEvent(telemetry.Event{
+					TS:            time.Now().UTC(),
+					SchemaVersion: telemetry.SchemaVersion,
+					Type:          "intent",
+					CampaignID:    campID,
+					SessionID:     sess.id,
+					SrcIPHash:     sess.ipHash,
+					SrcIP:         sess.rawIP,
+					Protocol:      "ssh",
+					Module:        "ssh",
+					Persona:       m.persona(),
+					ActorClass:    actorClass,
+					Fields: map[string]any{
+						"kind":           "ssh_subsystem",
+						"subsystem":      subName,
+						"username":       user,
+						"client_version": telemetry.TruncateValue(cv, 256),
+					},
+				})
+			}
+			if req.WantReply {
+				_ = req.Reply(false, nil)
 			}
 
 		case "exec":
@@ -325,6 +384,9 @@ func (m *Module) execAndRecord(sess *sshSession, cmd string, recordCastOutput bo
 	})
 	campID := sess.campaignID
 	actorClass := sess.actorClass
+	username := sess.username
+	authType := sess.authType
+	clientVersion := sess.clientVersion
 	sess.mu.Unlock()
 
 	if res.Tokens.O200k > 0 {
@@ -336,6 +398,36 @@ func (m *Module) execAndRecord(sess *sshSession, cmd string, recordCastOutput bo
 	}
 	if res.Tokens.SP > 0 {
 		telemetry.IncTokensBurned("ssh", "sp", actorClass, res.Tokens.SP)
+	}
+
+	intentNames := make([]string, 0, len(intents))
+	mitreTags := make([]string, 0, len(intents))
+	for _, it := range intents {
+		if it.Name != "" {
+			intentNames = append(intentNames, it.Name)
+		}
+		if it.MITRE != "" {
+			mitreTags = append(mitreTags, it.MITRE)
+		}
+	}
+	cmdFields := map[string]any{
+		"cmd":            cmd,
+		"command":        cmd,
+		"category":       cat,
+		"username":       username,
+		"auth_type":      authType,
+		"output_bytes":   len(res.Output),
+		"output_preview": truncateStr(res.Output, 512),
+		"exec":           recordCastOutput,
+	}
+	if clientVersion != "" {
+		cmdFields["client_version"] = telemetry.TruncateValue(clientVersion, 256)
+	}
+	if len(intentNames) > 0 {
+		cmdFields["intents"] = intentNames
+	}
+	if len(mitreTags) > 0 {
+		cmdFields["mitre"] = mitreTags
 	}
 
 	m.emitEvent(telemetry.Event{
@@ -354,10 +446,7 @@ func (m *Module) execAndRecord(sess *sshSession, cmd string, recordCastOutput bo
 		Tokens:        res.Tokens,
 		Estimated:     true,
 		ActorClass:    actorClass,
-		Fields: map[string]any{
-			"cmd":      cmd,
-			"category": cat,
-		},
+		Fields:        cmdFields,
 	})
 
 	return res
@@ -378,6 +467,18 @@ func (m *Module) finalizeSession(sess *sshSession, endedAt time.Time) {
 	password := sess.password
 	authType := sess.authType
 	honeyCredID := sess.honeyCredID
+	clientVersion := sess.clientVersion
+	ptyReq := sess.ptyReq
+	termType := sess.termType
+	termW, termH := sess.termWidth, sess.termHeight
+	var envCopy map[string]string
+	if len(sess.envVars) > 0 {
+		envCopy = make(map[string]string, len(sess.envVars))
+		for k, v := range sess.envVars {
+			envCopy[k] = v
+		}
+	}
+	subCopy := append([]string(nil), sess.subsystems...)
 	actorClass := sess.actorClass
 	authed := sess.authed
 	startedAt := sess.startedAt
@@ -459,12 +560,30 @@ func (m *Module) finalizeSession(sess *sshSession, endedAt time.Time) {
 		Tokens:        totalTokens,
 		Estimated:     true,
 		ActorClass:    actorClass,
-		Fields: map[string]any{
-			"duration_ms": endedAt.Sub(startedAt).Milliseconds(),
-			"commands":    len(cmds),
-			"auth_type":   authType,
-			"username":    username,
-		},
+		Fields: func() map[string]any {
+			f := map[string]any{
+				"duration_ms":    endedAt.Sub(startedAt).Milliseconds(),
+				"commands":       len(cmds),
+				"auth_type":      authType,
+				"username":       username,
+				"client_version": telemetry.TruncateValue(clientVersion, 256),
+				"pty_requested":  ptyReq,
+				"term_width":     termW,
+				"term_height":    termH,
+				"mitre_tags":     rep.MITRETags,
+				"summary":        truncateStr(rep.ExecutiveSummary, 512),
+			}
+			if termType != "" {
+				f["term"] = termType
+			}
+			if len(envCopy) > 0 {
+				f["env_vars"] = envCopy
+			}
+			if len(subCopy) > 0 {
+				f["subsystems"] = subCopy
+			}
+			return f
+		}(),
 	})
 }
 

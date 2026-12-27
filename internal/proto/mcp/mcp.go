@@ -137,6 +137,8 @@ type reqMeta struct {
 	campaignSeed string
 	campaignID   string
 	actorClass   string
+	ja4h         string
+	req          *http.Request
 	thinkMs      int64
 }
 
@@ -174,6 +176,8 @@ func (m *Module) extractMeta(r *http.Request) reqMeta {
 		now:          now,
 		ipHash:       ipHash,
 		ja4:          ja4,
+		ja4h:         ja4h,
+		req:          r,
 		campaignSeed: seed,
 		campaignID:   campID,
 		actorClass:   actor,
@@ -304,10 +308,10 @@ func (m *Module) handleSSE(w http.ResponseWriter, r *http.Request) {
 		Persona:    m.persona(),
 		Template:   "mcp_sse_open",
 		ActorClass: meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, "/sse", "", "", map[string]any{
 			"endpoint":   "/sse",
 			"session_id": sessID,
-		},
+		}),
 	})
 
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -494,9 +498,9 @@ func (m *Module) dispatchOne(meta reqMeta, raw []byte) (rpcResponse, bool) {
 			Template:    "mcp_initialize",
 			ThinkTimeMs: meta.thinkMs,
 			ActorClass:  meta.actorClass,
-			Fields: map[string]any{
-				"method": "initialize",
-			},
+			Fields: telemetry.HTTPRequestFields(meta.req, "", meta.ja4, meta.ja4h, map[string]any{
+				"rpc_method": "initialize",
+			}),
 		})
 		if isNotification {
 			return rpcResponse{}, false
@@ -532,9 +536,9 @@ func (m *Module) dispatchOne(meta reqMeta, raw []byte) (rpcResponse, bool) {
 			Template:    "mcp_initialized",
 			ThinkTimeMs: meta.thinkMs,
 			ActorClass:  meta.actorClass,
-			Fields: map[string]any{
-				"method": "notifications/initialized",
-			},
+			Fields: telemetry.HTTPRequestFields(meta.req, "", meta.ja4, meta.ja4h, map[string]any{
+				"rpc_method": "notifications/initialized",
+			}),
 		})
 		if isNotification {
 			return rpcResponse{}, false
@@ -567,9 +571,9 @@ func (m *Module) dispatchOne(meta reqMeta, raw []byte) (rpcResponse, bool) {
 			Template:    "mcp_tools_list",
 			ThinkTimeMs: meta.thinkMs,
 			ActorClass:  meta.actorClass,
-			Fields: map[string]any{
-				"method": "tools/list",
-			},
+			Fields: telemetry.HTTPRequestFields(meta.req, "", meta.ja4, meta.ja4h, map[string]any{
+				"rpc_method": "tools/list",
+			}),
 		})
 		if isNotification {
 			return rpcResponse{}, false
@@ -824,14 +828,16 @@ func (m *Module) handleToolsCall(meta reqMeta, rawParams json.RawMessage) (map[s
 		Tokens:      doc.Tokens,
 		Estimated:   true,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(meta.req, "", meta.ja4, meta.ja4h, map[string]any{
 			"method":              "tools/call",
+			"rpc_method":          "tools/call",
 			"tool":                params.Name,
+			"tool_args":           redactToolArgs(params.Arguments),
 			"cred_id":             cred.ID,
 			"next_cursor":         nextCursor,
 			"related_resource_id": relatedID,
 			"suggested_next_tool": suggestedTool,
-		},
+		}),
 	})
 	m.emitEvent(telemetry.Event{
 		TS:         meta.now,
@@ -844,10 +850,10 @@ func (m *Module) handleToolsCall(meta reqMeta, rawParams json.RawMessage) (map[s
 		Canary:     canaryTag,
 		Template:   doc.Template,
 		ActorClass: meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(meta.req, "", meta.ja4, meta.ja4h, map[string]any{
 			"tool":    params.Name,
 			"cred_id": cred.ID,
-		},
+		}),
 	})
 
 	return map[string]any{
@@ -1041,4 +1047,23 @@ func randomHex(n int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(buf), nil
+}
+
+func redactToolArgs(args map[string]any) map[string]any {
+	if len(args) == 0 {
+		return nil
+	}
+	out := make(map[string]any, len(args))
+	for k, v := range args {
+		if telemetry.IsSensitiveName(k) {
+			out[k] = "[REDACTED]"
+			continue
+		}
+		if s, ok := v.(string); ok {
+			out[k] = telemetry.TruncateValue(s, 512)
+			continue
+		}
+		out[k] = v
+	}
+	return out
 }

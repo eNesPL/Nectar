@@ -631,6 +631,30 @@ func (m *Module) execAndRecord(sess *adbSession, cmd string) vfs.ExecResult {
 		telemetry.IncTokensBurned("adb", "sp", actorClass, res.Tokens.SP)
 	}
 
+	intentNames := make([]string, 0, len(intents))
+	mitreTags := make([]string, 0, len(intents))
+	for _, it := range intents {
+		if it.Name != "" {
+			intentNames = append(intentNames, it.Name)
+		}
+		if it.MITRE != "" {
+			mitreTags = append(mitreTags, it.MITRE)
+		}
+	}
+	cmdFields := map[string]any{
+		"cmd":            cmd,
+		"command":        cmd,
+		"category":       cat,
+		"output_bytes":   len(res.Output),
+		"output_preview": truncateStr(res.Output, 512),
+	}
+	if len(intentNames) > 0 {
+		cmdFields["intents"] = intentNames
+	}
+	if len(mitreTags) > 0 {
+		cmdFields["mitre"] = mitreTags
+	}
+
 	m.emitEvent(telemetry.Event{
 		TS:            now,
 		SchemaVersion: telemetry.SchemaVersion,
@@ -647,10 +671,7 @@ func (m *Module) execAndRecord(sess *adbSession, cmd string) vfs.ExecResult {
 		Tokens:        res.Tokens,
 		Estimated:     true,
 		ActorClass:    actorClass,
-		Fields: map[string]any{
-			"cmd":      cmd,
-			"category": cat,
-		},
+		Fields:        cmdFields,
 	})
 
 	return res

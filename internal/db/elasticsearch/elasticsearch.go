@@ -430,9 +430,13 @@ func (m *Module) recordQuery(rc *reqContext, method, reqURI, body string, bytesS
 	telemetry.IncDBQuery(moduleName, cls)
 
 	intentNames := make([]string, 0, len(intents))
+	mitreTags := make([]string, 0, len(intents))
 	for _, it := range intents {
 		telemetry.IncIntent(it.Name, it.MITRE)
 		intentNames = append(intentNames, it.Name)
+		if it.MITRE != "" {
+			mitreTags = append(mitreTags, it.MITRE)
+		}
 	}
 
 	if tokens.O200k > 0 {
@@ -456,13 +460,23 @@ func (m *Module) recordQuery(rc *reqContext, method, reqURI, body string, bytesS
 	}
 
 	fields := map[string]any{
-		"method":      method,
-		"uri":         reqURI,
-		"query_class": cls,
-		"query":       loggedQuery,
+		"method":       method,
+		"uri":          reqURI,
+		"path":         reqURI,
+		"query_class":  cls,
+		"query":        loggedQuery,
+		"query_chars":  len(queryForClassify),
+		"query_sha256": telemetry.ShortSHA256(queryForClassify),
+	}
+	if body != "" {
+		fields["body_bytes"] = len(body)
+		fields["body_preview"] = telemetry.TruncateValue(strings.TrimSpace(body), 1024)
 	}
 	if len(intentNames) > 0 {
 		fields["intents"] = intentNames
+	}
+	if len(mitreTags) > 0 {
+		fields["mitre"] = mitreTags
 	}
 
 	m.deps.Sink.Emit(telemetry.Event{

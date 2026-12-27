@@ -39,6 +39,9 @@
         <button type="button" class="tab" data-tab="campaigns" role="tab" aria-selected="false">Kampanie</button>
         <button type="button" class="tab" data-tab="sessions" role="tab" aria-selected="false">Sesje &amp; Replay</button>
         <button type="button" class="tab" data-tab="history" role="tab" aria-selected="false">Historia ruchu</button>
+        <button type="button" class="tab" data-tab="prompts" role="tab" aria-selected="false">Prompty LLM</button>
+        <button type="button" class="tab" data-tab="auth" role="tab" aria-selected="false">Auth &amp; Creds</button>
+        <button type="button" class="tab" data-tab="uploads" role="tab" aria-selected="false">Uploady</button>
       </nav>
 
       <div class="topbar-actions">
@@ -158,6 +161,34 @@
               <input id="event-search" class="input input-sm" type="search" placeholder="ścieżka, query, User-Agent, Referer...">
             </label>
             <label class="event-filter">
+              <span>Protokół</span>
+              <select id="event-protocol" class="select">
+                <option value="">Wszystkie</option>
+                <option value="http">http</option>
+                <option value="ssh">ssh</option>
+                <option value="openai">openai</option>
+                <option value="ollama">ollama</option>
+                <option value="mcp">mcp</option>
+                <option value="docker">docker</option>
+                <option value="k8s">k8s</option>
+                <option value="vault">vault</option>
+                <option value="dns">dns</option>
+                <option value="ftp">ftp</option>
+                <option value="smtp">smtp</option>
+                <option value="telnet">telnet</option>
+                <option value="adb">adb</option>
+                <option value="postgres">postgres</option>
+                <option value="mysql">mysql</option>
+                <option value="redis">redis</option>
+                <option value="mongodb">mongodb</option>
+                <option value="mssql">mssql</option>
+                <option value="elasticsearch">elasticsearch</option>
+                <option value="ics">ics</option>
+                <option value="heralding">heralding</option>
+                <option value="honeytrap">honeytrap</option>
+              </select>
+            </label>
+            <label class="event-filter">
               <span>Typ zdarzenia</span>
               <select id="event-type" class="select">
                 <option value="">Wszystkie typy</option>
@@ -181,6 +212,7 @@
           <div class="card-head">
             <h3>Chronologiczna oś aktywności</h3>
             <div class="event-pagination">
+              <button id="event-export-json" type="button" class="btn btn-sm btn-ghost">Eksport JSON</button>
               <button id="event-prev" type="button" class="btn btn-sm btn-ghost">← Nowsze</button>
               <button id="event-next" type="button" class="btn btn-sm btn-ghost">Starsze →</button>
             </div>
@@ -195,10 +227,137 @@
                   <th>Klient</th>
                   <th>Kampania</th>
                   <th class="num">Bajty / tokeny</th>
+                  <th class="num">Szczegóły</th>
                 </tr>
               </thead>
               <tbody id="events-body">
-                <tr><td colspan="6" class="muted">Otwórz tę zakładkę, aby załadować historię.</td></tr>
+                <tr><td colspan="7" class="muted">Otwórz tę zakładkę, aby załadować historię.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: LLM PROMPTS -->
+      <section id="view-prompts" class="tab-view" aria-label="Prompty LLM">
+        <div class="section-head">
+          <h2>Przechwycone prompty LLM (Ollama / OpenAI / MCP)</h2>
+          <span id="prompt-count" class="badge badge-subtle">0 promptów</span>
+        </div>
+        <div class="card event-filter-card">
+          <div class="event-filters">
+            <label class="event-filter">
+              <span>Campaign ID</span>
+              <input id="prompt-campaign-filter" class="input input-sm" type="search" placeholder="Wklej ID kampanii...">
+            </label>
+            <label class="event-filter">
+              <span>Szukaj w promptach</span>
+              <input id="prompt-search" class="input input-sm" type="search" placeholder="treść promptu, model, protokół...">
+            </label>
+            <button id="prompt-search-btn" type="button" class="btn btn-primary btn-sm">Filtruj</button>
+            <button id="prompt-clear-btn" type="button" class="btn btn-ghost btn-sm">Wyczyść</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Czas</th>
+                  <th>Protokół / model</th>
+                  <th>Treść promptu</th>
+                  <th>Kampania / sesja</th>
+                </tr>
+              </thead>
+              <tbody id="prompts-body">
+                <tr><td colspan="4" class="muted">Otwórz tę zakładkę, aby załadować prompty.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: AUTH & CREDS -->
+      <section id="view-auth" class="tab-view" aria-label="Auth i Creds">
+        <div class="section-head">
+          <h2>Próby uwierzytelniania (SSH / FTP / SMTP / DB / Telnet)</h2>
+          <span id="auth-count" class="badge badge-subtle">0 prób</span>
+        </div>
+        <div class="card event-filter-card">
+          <div class="event-filters">
+            <label class="event-filter">
+              <span>Campaign ID</span>
+              <input id="auth-campaign-filter" class="input input-sm" type="search" placeholder="Wklej ID kampanii...">
+            </label>
+            <label class="event-filter">
+              <span>Szukaj w próbach logowania</span>
+              <input id="auth-search" class="input input-sm" type="search" placeholder="user, hasło, klucz, wynik...">
+            </label>
+            <label class="event-filter">
+              <span>Protokół</span>
+              <input id="auth-protocol-filter" class="input input-sm" type="search" placeholder="ssh, ftp, redis...">
+            </label>
+            <button id="auth-search-btn" type="button" class="btn btn-primary btn-sm">Filtruj</button>
+            <button id="auth-clear-btn" type="button" class="btn btn-ghost btn-sm">Wyczyść</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Czas</th>
+                  <th>Protokół</th>
+                  <th>Użytkownik</th>
+                  <th>Hasło / klucz</th>
+                  <th>Typ / wynik</th>
+                  <th>Kampania / sesja</th>
+                </tr>
+              </thead>
+              <tbody id="auth-body">
+                <tr><td colspan="6" class="muted">Otwórz tę zakładkę, aby załadować próby logowania.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: UPLOADS -->
+      <section id="view-uploads" class="tab-view" aria-label="Uploady">
+        <div class="section-head">
+          <h2>Przechwycone uploady (kwarantanna SHA-256)</h2>
+          <span id="upload-count" class="badge badge-subtle">0 plików</span>
+        </div>
+        <div class="card event-filter-card">
+          <div class="event-filters">
+            <label class="event-filter">
+              <span>Campaign ID</span>
+              <input id="upload-campaign-filter" class="input input-sm" type="search" placeholder="Wklej ID kampanii...">
+            </label>
+            <label class="event-filter">
+              <span>Szukaj (nazwa, SHA-256, protokół)</span>
+              <input id="upload-search" class="input input-sm" type="search" placeholder="np. payload.sh, sha256...">
+            </label>
+            <button id="upload-search-btn" type="button" class="btn btn-primary btn-sm">Filtruj</button>
+            <button id="upload-clear-btn" type="button" class="btn btn-ghost btn-sm">Wyczyść</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Czas</th>
+                  <th>Protokół</th>
+                  <th>Nazwa pliku</th>
+                  <th>SHA-256</th>
+                  <th class="num">Rozmiar</th>
+                  <th>Kampania / sesja</th>
+                  <th class="num">Akcje</th>
+                </tr>
+              </thead>
+              <tbody id="uploads-body">
+                <tr><td colspan="7" class="muted">Otwórz tę zakładkę, aby załadować uploady.</td></tr>
               </tbody>
             </table>
           </div>

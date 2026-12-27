@@ -409,7 +409,7 @@ func (m *Module) handlePing(w http.ResponseWriter, r *http.Request, meta reqMeta
 		ThinkTimeMs: meta.thinkMs,
 		BytesSent:   2,
 		ActorClass:  meta.actorClass,
-		Fields:      map[string]any{"method": r.Method, "path": r.URL.Path, "status": http.StatusOK},
+		Fields:      telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{"status": http.StatusOK}),
 	})
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
@@ -669,13 +669,12 @@ func (m *Module) handleContainerInspect(w http.ResponseWriter, r *http.Request, 
 		Template:    "docker_container_inspect",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"container_id":   c.ID,
 			"container_name": c.Name,
 			"cred_id":        cred.ID,
 			"aws_canary":     awsKey,
-			"path":           r.URL.Path,
-		},
+		}),
 	})
 
 	m.writeJSON(w, r, meta, http.StatusOK, "docker_container_inspect", core.TokenCounts{}, resp)
@@ -735,13 +734,11 @@ func (m *Module) handleContainerLogs(w http.ResponseWriter, r *http.Request, met
 		Tokens:           tokens,
 		Estimated:        true,
 		ActorClass:       meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"container_id":   c.ID,
 			"container_name": c.Name,
-			"method":         r.Method,
-			"path":           r.URL.Path,
 			"status":         http.StatusOK,
-		},
+		}),
 	})
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -857,7 +854,7 @@ func (m *Module) handleContainerCreate(w http.ResponseWriter, r *http.Request, m
 		Template:    "docker_container_create",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"intent":            intentName,
 			"mitre_technique":   mitre,
 			"image":             req.Image,
@@ -866,7 +863,7 @@ func (m *Module) handleContainerCreate(w http.ResponseWriter, r *http.Request, m
 			"binds":             req.HostConfig.Binds,
 			"escape_indicators": escapeIndicators,
 			"container_id":      newID,
-		},
+		}),
 	})
 
 	resp := map[string]any{
@@ -914,7 +911,7 @@ func (m *Module) handleContainerExec(w http.ResponseWriter, r *http.Request, met
 		Template:    "docker_container_exec",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"intent":          intentName,
 			"mitre_technique": mitre,
 			"container_id":    id,
@@ -922,7 +919,7 @@ func (m *Module) handleContainerExec(w http.ResponseWriter, r *http.Request, met
 			"privileged":      req.Privileged,
 			"user":            req.User,
 			"cmd":             req.Cmd,
-		},
+		}),
 	})
 
 	m.writeJSON(w, r, meta, http.StatusCreated, "docker_container_exec", core.TokenCounts{}, map[string]string{
@@ -942,12 +939,10 @@ func (m *Module) handleContainerStart(w http.ResponseWriter, r *http.Request, me
 		Template:    "docker_container_start",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"container_id": id,
-			"method":       r.Method,
-			"path":         r.URL.Path,
 			"status":       http.StatusNoContent,
-		},
+		}),
 	})
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -966,12 +961,10 @@ func (m *Module) handleExecStart(w http.ResponseWriter, r *http.Request, meta re
 		ThinkTimeMs: meta.thinkMs,
 		BytesSent:   int64(len(out)),
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"exec_id": execID,
-			"method":  r.Method,
-			"path":    r.URL.Path,
 			"status":  http.StatusOK,
-		},
+		}),
 	})
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
@@ -1007,11 +1000,9 @@ func (m *Module) writeJSON(w http.ResponseWriter, r *http.Request, meta reqMeta,
 		Tokens:           tokens,
 		Estimated:        true,
 		ActorClass:       meta.actorClass,
-		Fields: map[string]any{
-			"method": r.Method,
-			"path":   r.URL.Path,
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"status": status,
-		},
+		}),
 	})
 
 	w.Header().Set("Content-Type", "application/json")

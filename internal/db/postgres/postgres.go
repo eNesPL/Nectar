@@ -588,12 +588,25 @@ func (m *Module) recordQuery(sess *session, query string, rowCount int, think ti
 	fields := map[string]any{
 		"query_class":   cls,
 		"query":         loggedQuery,
+		"query_chars":   len(query),
+		"query_sha256":  telemetry.ShortSHA256(query),
 		"database":      sess.database,
 		"username":      sess.username,
 		"rows_returned": rowCount,
 	}
 	if len(intentNames) > 0 {
 		fields["intents"] = intentNames
+	}
+	if len(intents) > 0 {
+		mitreTags := make([]string, 0, len(intents))
+		for _, it := range intents {
+			if it.MITRE != "" {
+				mitreTags = append(mitreTags, it.MITRE)
+			}
+		}
+		if len(mitreTags) > 0 {
+			fields["mitre"] = mitreTags
+		}
 	}
 
 	m.deps.Sink.Emit(telemetry.Event{

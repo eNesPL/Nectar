@@ -551,6 +551,33 @@ func (m *Module) execAndRecord(sess *telnetSession, cmd string) (string, bool) {
 		telemetry.IncTokensBurned("telnet", "sp", actorClass, tokens.SP)
 	}
 
+	intentNames := make([]string, 0, len(intents))
+	mitreTags := make([]string, 0, len(intents))
+	for _, it := range intents {
+		if it.Name != "" {
+			intentNames = append(intentNames, it.Name)
+		}
+		if it.MITRE != "" {
+			mitreTags = append(mitreTags, it.MITRE)
+		}
+	}
+	cmdFields := map[string]any{
+		"cmd":            cmd,
+		"command":        cmd,
+		"category":       cat,
+		"handler":        source,
+		"username":       sess.username,
+		"auth_type":      sess.authType,
+		"output_bytes":   len(output),
+		"output_preview": truncateStr(output, 512),
+	}
+	if len(intentNames) > 0 {
+		cmdFields["intents"] = intentNames
+	}
+	if len(mitreTags) > 0 {
+		cmdFields["mitre"] = mitreTags
+	}
+
 	m.emitEvent(telemetry.Event{
 		TS:            now,
 		SchemaVersion: telemetry.SchemaVersion,
@@ -567,11 +594,7 @@ func (m *Module) execAndRecord(sess *telnetSession, cmd string) (string, bool) {
 		Tokens:        tokens,
 		Estimated:     true,
 		ActorClass:    actorClass,
-		Fields: map[string]any{
-			"cmd":      cmd,
-			"category": cat,
-			"handler":  source,
-		},
+		Fields:        cmdFields,
 	})
 
 	return output, exit

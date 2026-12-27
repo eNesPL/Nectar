@@ -1152,6 +1152,10 @@ func fieldInt64(m map[string]any, key string) int64 {
 
 
 func (s *Store) ListEvents(campaignID, eventType, search string, since time.Time, limit, offset int) ([]EventRecord, int64, error) {
+	return s.ListEventsFiltered(campaignID, "", eventType, search, since, limit, offset)
+}
+
+func (s *Store) ListEventsFiltered(campaignID, protocol, eventType, search string, since time.Time, limit, offset int) ([]EventRecord, int64, error) {
 	if limit <= 0 {
 		limit = defaultListLimit
 	}
@@ -1162,11 +1166,15 @@ func (s *Store) ListEvents(campaignID, eventType, search string, since time.Time
 		offset = 0
 	}
 
-	conditions := make([]string, 0, 4)
-	args := make([]any, 0, 6)
+	conditions := make([]string, 0, 5)
+	args := make([]any, 0, 8)
 	if campaignID != "" {
 		conditions = append(conditions, "campaign_id = ?")
 		args = append(args, campaignID)
+	}
+	if protocol != "" {
+		conditions = append(conditions, "protocol = ?")
+		args = append(args, protocol)
 	}
 	if eventType != "" {
 		conditions = append(conditions, "type = ?")
@@ -1177,9 +1185,9 @@ func (s *Store) ListEvents(campaignID, eventType, search string, since time.Time
 		args = append(args, formatTS(since.UTC()))
 	}
 	if search != "" {
-		conditions = append(conditions, "(fields_json LIKE ? OR protocol LIKE ? OR actor_class LIKE ? OR type LIKE ?)")
+		conditions = append(conditions, "(fields_json LIKE ? OR protocol LIKE ? OR actor_class LIKE ? OR type LIKE ? OR session_id LIKE ? OR campaign_id LIKE ?)")
 		like := "%" + search + "%"
-		args = append(args, like, like, like, like)
+		args = append(args, like, like, like, like, like, like)
 	}
 	where := ""
 	if len(conditions) > 0 {
@@ -1236,6 +1244,245 @@ func (s *Store) ListEvents(campaignID, eventType, search string, since time.Time
 	}
 	if err := rows.Err(); err != nil {
 		return nil, 0, fmt.Errorf("iterate events: %w", err)
+	}
+	return out, total, nil
+}
+
+// PromptRecord represents a captured LLM prompt from prompts table.
+type PromptRecord struct {
+	ID         int64     `json:"id"`
+	TS         time.Time `json:"ts"`
+	CampaignID string    `json:"campaign_id"`
+	SessionID  string    `json:"session_id"`
+	Protocol   string    `json:"protocol"`
+	Model      string    `json:"model"`
+	PromptText string    `json:"prompt_text"`
+	SrcIPHash  string    `json:"src_ip_hash"`
+}
+
+// AuthAttemptRecord represents a captured authentication attempt.
+type AuthAttemptRecord struct {
+	ID             int64     `json:"id"`
+	TS             time.Time `json:"ts"`
+	CampaignID     string    `json:"campaign_id"`
+	SessionID      string    `json:"session_id"`
+	Protocol       string    `json:"protocol"`
+	Username       string    `json:"username"`
+	Password       string    `json:"password"`
+	KeyFingerprint string    `json:"key_fingerprint"`
+	AuthType       string    `json:"auth_type"`
+	Result         string    `json:"result"`
+	SrcIPHash      string    `json:"src_ip_hash"`
+}
+
+// UploadRecord represents a quarantined uploaded file metadata record.
+type UploadRecord struct {
+	ID         int64     `json:"id"`
+	TS         time.Time `json:"ts"`
+	CampaignID string    `json:"campaign_id"`
+	SessionID  string    `json:"session_id"`
+	Protocol   string    `json:"protocol"`
+	SHA256     string    `json:"sha256"`
+	SizeBytes  int64     `json:"size_bytes"`
+	Filename   string    `json:"filename"`
+	SrcIPHash  string    `json:"src_ip_hash"`
+}
+
+// ListPrompts returns paginated LLM prompts captured in the prompts table.
+func (s *Store) ListPrompts(campaignID, search string, since time.Time, limit, offset int) ([]PromptRecord, int64, error) {
+	if limit <= 0 {
+		limit = defaultListLimit
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	conditions := make([]string, 0, 3)
+	args := make([]any, 0, 6)
+	if campaignID != "" {
+		conditions = append(conditions, "campaign_id = ?")
+		args = append(args, campaignID)
+	}
+	if !since.IsZero() {
+		conditions = append(conditions, "ts >= ?")
+		args = append(args, formatTS(since.UTC()))
+	}
+	if search != "" {
+		conditions = append(conditions, "(prompt_text LIKE ? OR model LIKE ? OR protocol LIKE ? OR campaign_id LIKE ?)")
+		like := "%" + search + "%"
+		args = append(args, like, like, like, like)
+	}
+	where := ""
+	if len(conditions) > 0 {
+		where = " WHERE " + strings.Join(conditions, " AND ")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var total int64
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM prompts"+where, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count prompts: %w", err)
+	}
+	queryArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := s.db.Query(`
+		SELECT id, ts, campaign_id, session_id, protocol, model, prompt_text, src_ip_hash
+		FROM prompts`+where+`
+		ORDER BY ts DESC, id DESC
+		LIMIT ? OFFSET ?
+	`, queryArgs...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list prompts: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]PromptRecord, 0, limit)
+	for rows.Next() {
+		var p PromptRecord
+		var ts string
+		if err := rows.Scan(&p.ID, &ts, &p.CampaignID, &p.SessionID, &p.Protocol, &p.Model, &p.PromptText, &p.SrcIPHash); err != nil {
+			return nil, 0, fmt.Errorf("scan prompt: %w", err)
+		}
+		p.TS = parseTS(ts)
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate prompts: %w", err)
+	}
+	return out, total, nil
+}
+
+// ListAuthAttempts returns paginated authentication attempts from auth_attempts table.
+func (s *Store) ListAuthAttempts(campaignID, protocol, search string, since time.Time, limit, offset int) ([]AuthAttemptRecord, int64, error) {
+	if limit <= 0 {
+		limit = defaultListLimit
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	conditions := make([]string, 0, 4)
+	args := make([]any, 0, 8)
+	if campaignID != "" {
+		conditions = append(conditions, "campaign_id = ?")
+		args = append(args, campaignID)
+	}
+	if protocol != "" {
+		conditions = append(conditions, "protocol = ?")
+		args = append(args, protocol)
+	}
+	if !since.IsZero() {
+		conditions = append(conditions, "ts >= ?")
+		args = append(args, formatTS(since.UTC()))
+	}
+	if search != "" {
+		conditions = append(conditions, "(username LIKE ? OR password LIKE ? OR key_fingerprint LIKE ? OR auth_type LIKE ? OR result LIKE ? OR protocol LIKE ?)")
+		like := "%" + search + "%"
+		args = append(args, like, like, like, like, like, like)
+	}
+	where := ""
+	if len(conditions) > 0 {
+		where = " WHERE " + strings.Join(conditions, " AND ")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var total int64
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM auth_attempts"+where, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count auth_attempts: %w", err)
+	}
+	queryArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := s.db.Query(`
+		SELECT id, ts, campaign_id, session_id, protocol, username, password, key_fingerprint, auth_type, result, src_ip_hash
+		FROM auth_attempts`+where+`
+		ORDER BY ts DESC, id DESC
+		LIMIT ? OFFSET ?
+	`, queryArgs...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list auth_attempts: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]AuthAttemptRecord, 0, limit)
+	for rows.Next() {
+		var a AuthAttemptRecord
+		var ts string
+		if err := rows.Scan(&a.ID, &ts, &a.CampaignID, &a.SessionID, &a.Protocol, &a.Username, &a.Password, &a.KeyFingerprint, &a.AuthType, &a.Result, &a.SrcIPHash); err != nil {
+			return nil, 0, fmt.Errorf("scan auth_attempt: %w", err)
+		}
+		a.TS = parseTS(ts)
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate auth_attempts: %w", err)
+	}
+	return out, total, nil
+}
+
+// ListUploads returns paginated quarantined upload metadata records.
+func (s *Store) ListUploads(campaignID, search string, since time.Time, limit, offset int) ([]UploadRecord, int64, error) {
+	if limit <= 0 {
+		limit = defaultListLimit
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	conditions := make([]string, 0, 3)
+	args := make([]any, 0, 6)
+	if campaignID != "" {
+		conditions = append(conditions, "campaign_id = ?")
+		args = append(args, campaignID)
+	}
+	if !since.IsZero() {
+		conditions = append(conditions, "ts >= ?")
+		args = append(args, formatTS(since.UTC()))
+	}
+	if search != "" {
+		conditions = append(conditions, "(filename LIKE ? OR sha256 LIKE ? OR protocol LIKE ? OR campaign_id LIKE ?)")
+		like := "%" + search + "%"
+		args = append(args, like, like, like, like)
+	}
+	where := ""
+	if len(conditions) > 0 {
+		where = " WHERE " + strings.Join(conditions, " AND ")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var total int64
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM uploads"+where, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count uploads: %w", err)
+	}
+	queryArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := s.db.Query(`
+		SELECT id, ts, campaign_id, session_id, protocol, sha256, size_bytes, filename, src_ip_hash
+		FROM uploads`+where+`
+		ORDER BY ts DESC, id DESC
+		LIMIT ? OFFSET ?
+	`, queryArgs...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list uploads: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]UploadRecord, 0, limit)
+	for rows.Next() {
+		var u UploadRecord
+		var ts string
+		if err := rows.Scan(&u.ID, &ts, &u.CampaignID, &u.SessionID, &u.Protocol, &u.SHA256, &u.SizeBytes, &u.Filename, &u.SrcIPHash); err != nil {
+			return nil, 0, fmt.Errorf("scan upload: %w", err)
+		}
+		u.TS = parseTS(ts)
+		out = append(out, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate uploads: %w", err)
 	}
 	return out, total, nil
 }

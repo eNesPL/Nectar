@@ -380,13 +380,11 @@ func (m *Module) logAuthHeader(meta reqMeta, r *http.Request) {
 		Persona:     m.persona(),
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"auth_scheme": scheme,
 			"token":       loggedToken,
 			"token_len":   len(token),
-			"method":      r.Method,
-			"path":        r.URL.Path,
-		},
+		}),
 	})
 }
 
@@ -669,12 +667,11 @@ func (m *Module) handleSecrets(w http.ResponseWriter, r *http.Request, meta reqM
 		Template:    "k8s_secrets",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"namespace":  ns,
 			"cred_id":    cred.ID,
 			"aws_canary": awsKey,
-			"path":       r.URL.Path,
-		},
+		}),
 	})
 
 	m.writeEncoded(w, r, meta, http.StatusOK, "k8s_secrets", resp)
@@ -983,7 +980,7 @@ func (m *Module) handlePodCreate(w http.ResponseWriter, r *http.Request, meta re
 		Template:    "k8s_pod_create",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"intent":            intentName,
 			"mitre_technique":   mitre,
 			"mitre_techniques":  []string{"T1610", mitre},
@@ -992,8 +989,7 @@ func (m *Module) handlePodCreate(w http.ResponseWriter, r *http.Request, meta re
 			"images":            images,
 			"privileged":        len(escapeIndicators) > 0,
 			"escape_indicators": escapeIndicators,
-			"path":              r.URL.Path,
-		},
+		}),
 	})
 
 	created := map[string]any{
@@ -1073,12 +1069,10 @@ func (m *Module) writeEncoded(w http.ResponseWriter, r *http.Request, meta reqMe
 		Tokens:           tokens,
 		Estimated:        true,
 		ActorClass:       meta.actorClass,
-		Fields: map[string]any{
-			"method": r.Method,
-			"path":   r.URL.Path,
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"status": status,
 			"format": ct,
-		},
+		}),
 	})
 
 	w.Header().Set("Content-Type", ct)

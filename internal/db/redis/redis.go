@@ -895,13 +895,30 @@ func (m *Module) recordCommand(sess *session, args []string, think time.Duration
 	}
 
 	fields := map[string]any{
-		"cmd":         cmd,
-		"query_class": cls,
-		"query":       loggedCmd,
-		"proto":       sess.proto,
+		"cmd":          cmd,
+		"query_class":  cls,
+		"query":        loggedCmd,
+		"query_chars":  len(fullCmd),
+		"query_sha256": telemetry.ShortSHA256(loggedCmd),
+		"proto":        sess.proto,
+		"args_count":   len(args),
+	}
+	if sess.username != "" {
+		fields["username"] = sess.username
 	}
 	if len(intentNames) > 0 {
 		fields["intents"] = intentNames
+	}
+	if len(intents) > 0 {
+		mitreTags := make([]string, 0, len(intents))
+		for _, it := range intents {
+			if it.MITRE != "" {
+				mitreTags = append(mitreTags, it.MITRE)
+			}
+		}
+		if len(mitreTags) > 0 {
+			fields["mitre"] = mitreTags
+		}
 	}
 
 	m.deps.Sink.Emit(telemetry.Event{

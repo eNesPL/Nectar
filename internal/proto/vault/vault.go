@@ -299,12 +299,10 @@ func (m *Module) logVaultToken(meta reqMeta, r *http.Request) {
 		Persona:     m.persona(),
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"token":     loggedToken,
 			"token_len": len(token),
-			"method":    r.Method,
-			"path":      r.URL.Path,
-		},
+		}),
 	})
 }
 
@@ -570,12 +568,11 @@ func (m *Module) handleSecretData(w http.ResponseWriter, r *http.Request, meta r
 		Template:    "vault_secret_data",
 		ThinkTimeMs: meta.thinkMs,
 		ActorClass:  meta.actorClass,
-		Fields: map[string]any{
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"secret_path": secretPath,
 			"cred_id":     cred.ID,
 			"aws_canary":  awsKey,
-			"path":        r.URL.Path,
-		},
+		}),
 	})
 
 	m.writeJSON(w, r, meta, http.StatusOK, "vault_secret_data", genTokens, resp)
@@ -615,11 +612,9 @@ func (m *Module) writeJSON(w http.ResponseWriter, r *http.Request, meta reqMeta,
 		Tokens:           tokens,
 		Estimated:        true,
 		ActorClass:       meta.actorClass,
-		Fields: map[string]any{
-			"method": r.Method,
-			"path":   r.URL.Path,
+		Fields: telemetry.HTTPRequestFields(r, r.URL.Path, "", "", map[string]any{
 			"status": status,
-		},
+		}),
 	})
 
 	w.Header().Set("Content-Type", "application/json")

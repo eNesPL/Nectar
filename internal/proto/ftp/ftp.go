@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -695,6 +696,11 @@ func (m *Module) handleStor(ctx context.Context, conn net.Conn, sess *ftpSession
 			"size_bytes":  qr.sizeBytes,
 			"filename":    qr.filename,
 			"quarantined": qr.quarantined,
+			"username":    sess.username,
+			"cwd":         sess.vfs.Cwd(),
+		}
+		if len(data) > 0 {
+			fields["detected_mime"] = http.DetectContentType(data)
 		}
 		if truncated {
 			fields["truncated"] = true
@@ -813,6 +819,23 @@ func (m *Module) emitCommandEvent(sess *ftpSession, cmd, arg string, think time.
 	if m.deps == nil || m.deps.Sink == nil {
 		return
 	}
+	loggedArg := arg
+	if m.maskPasswords() && strings.EqualFold(cmd, "PASS") && loggedArg != "" {
+		loggedArg = fmt.Sprintf("[masked:len=%d]", len(loggedArg))
+	}
+	fullCmd := cmd
+	if loggedArg != "" {
+		fullCmd = cmd + " " + loggedArg
+	}
+	fields := map[string]any{
+		"cmd":           cmd,
+		"arg":           loggedArg,
+		"command":       fullCmd,
+		"cwd":           sess.vfs.Cwd(),
+		"username":      sess.username,
+		"authed":        sess.authed,
+		"transfer_type": sess.transferType,
+	}
 	m.deps.Sink.Emit(telemetry.Event{
 		TS:            now,
 		SchemaVersion: telemetry.SchemaVersion,
@@ -829,11 +852,7 @@ func (m *Module) emitCommandEvent(sess *ftpSession, cmd, arg string, think time.
 		Tokens:        tok,
 		Estimated:     true,
 		ActorClass:    sess.actorClass,
-		Fields: map[string]any{
-			"cmd": cmd,
-			"arg": arg,
-			"cwd": sess.vfs.Cwd(),
-		},
+		Fields:        fields,
 	})
 }
 

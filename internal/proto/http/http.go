@@ -9,7 +9,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"regexp"
 	"path"
 	"strconv"
@@ -264,84 +263,20 @@ func (m *Module) Handler() http.Handler {
 }
 
 
-var sensitiveQueryKeys = map[string]struct{}{
-	"access_token": {}, "api_key": {}, "apikey": {}, "auth": {}, "authorization": {},
-	"code": {}, "credential": {}, "credentials": {}, "key": {}, "password": {}, "client_secret": {}, "refresh_token": {}, "jwt": {}, "api-key": {}, "access-token": {}, "client-secret": {}, "refresh-token": {},
-	"passwd": {}, "secret": {}, "session": {}, "signature": {}, "token": {},
-}
-
 func redactRawQuery(raw string) string {
-	if raw == "" {
-		return ""
-	}
-	parts := strings.Split(raw, "&")
-	for i, part := range parts {
-		key := part
-		if eq := strings.IndexByte(key, '='); eq >= 0 {
-			key = key[:eq]
-		}
-		decoded, err := url.QueryUnescape(key)
-		if err == nil {
-			key = decoded
-		}
-		if _, sensitive := sensitiveQueryKeys[strings.ToLower(key)]; sensitive {
-			parts[i] = key + "=[REDACTED]"
-		}
-	}
-	out := strings.Join(parts, "&")
-	if len(out) > 4096 {
-		out = out[:4096] + "[TRUNCATED]"
-	}
-	return out
+	return telemetry.RedactRawQuery(raw)
 }
 
 func requestTelemetryFields(r *http.Request, reqPath, ja4, ja4h string, extra ...map[string]any) map[string]any {
-	fields := map[string]any{
-		"method": r.Method,
-		"path": truncateTelemetryValue(reqPath, 4096),
-		"host": truncateTelemetryValue(r.Host, 512),
-		"user_agent": truncateTelemetryValue(r.UserAgent(), 1024),
-		"referer": truncateTelemetryValue(redactURLQuery(r.Referer()), 2048),
-		"accept": truncateTelemetryValue(r.Header.Get("Accept"), 512),
-		"content_type": truncateTelemetryValue(r.Header.Get("Content-Type"), 256),
-		"ja4": ja4,
-		"ja4h": ja4h,
-	}
-	if r.URL.RawQuery != "" {
-		redacted := redactRawQuery(r.URL.RawQuery)
-		fields["query"] = redacted
-		fields["url"] = truncateTelemetryValue(reqPath+"?"+redacted, 8192)
-	} else {
-		fields["url"] = truncateTelemetryValue(reqPath, 8192)
-	}
-	if r.ContentLength >= 0 {
-		fields["request_content_length"] = r.ContentLength
-	}
-	if r.Header.Get("Origin") != "" {
-		fields["origin"] = truncateTelemetryValue(r.Header.Get("Origin"), 512)
-	}
-	for _, values := range extra {
-		for key, value := range values {
-			fields[key] = value
-		}
-	}
-	return fields
+	return telemetry.HTTPRequestFields(r, reqPath, ja4, ja4h, extra...)
 }
 
 func truncateTelemetryValue(value string, max int) string {
-	if len(value) > max {
-		return value[:max] + "[TRUNCATED]"
-	}
-	return value
+	return telemetry.TruncateValue(value, max)
 }
 
 func redactURLQuery(raw string) string {
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.RawQuery == "" {
-		return raw
-	}
-	parsed.RawQuery = redactRawQuery(parsed.RawQuery)
-	return parsed.String()
+	return telemetry.RedactURLQuery(raw)
 }
 
 var graphQLSecretLiteral = regexp.MustCompile("(?i)\\b(password|passwd|secret|token|api[_-]?key|client[_-]?secret)(\\s*:\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,})]+)")
@@ -444,6 +379,9 @@ func (m *Module) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			fields["size_bytes"] = qr.sizeBytes
 			fields["filename"] = qr.filename
 			fields["quarantined"] = qr.quarantined
+			if len(item.data) > 0 {
+				fields["detected_mime"] = http.DetectContentType(item.data)
+			}
 			if qr.droppedReason != "" {
 				fields["dropped_reason"] = qr.droppedReason
 			}
